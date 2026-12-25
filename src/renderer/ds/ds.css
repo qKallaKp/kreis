@@ -1,0 +1,236 @@
+/* Компоненты дизайн-системы — по компонентам страницы «DS · Компоненты» */
+
+/* Button 133:18 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; min-height: 30px; white-space: nowrap; font: 700 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; flex: none }
+.btn-primary { background: var(--accent); color: var(--text-on-accent) }
+.btn-secondary { box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-primary); min-height: 32px }
+.btn-ghost { color: var(--text-primary) }
+.btn-danger { background: var(--danger); color: var(--text-on-accent) }
+.btn:disabled { opacity: .4 }
+.btn-primary:not(:disabled):hover { filter: brightness(1.06) } .btn-secondary:not(:disabled):hover, .btn-ghost:not(:disabled):hover { background: var(--bg-selected) }
+.btn.wide { width: 100% }
+
+/* Tag 133:46 */
+.tag { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; box-shadow: inset 0 0 0 1px var(--c); flex: none; max-width: 100% }
+.tag::before { content: ''; position: absolute; inset: 0; background: var(--c); opacity: .12 }
+.tag i { width: 8px; height: 8px; background: var(--c); flex: none; position: relative }
+.tag span { font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.tag.blocked i { width: 6px; height: 6px } .tag.blocked span { font-weight: 700; color: var(--danger) }
+.tag button.x { position: relative; font: 700 11px/14px var(--mono); color: var(--text-muted); margin-left: 2px }
+
+/* Priority 133:63 */
+.prio { display: inline-flex; align-items: center; gap: 6px; justify-content: space-between }
+.prio b { font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap }
+.prio.l0 b { color: var(--text-muted) } .prio.l1 b { color: var(--text-secondary) } .prio.l2 b { font-weight: 700; color: var(--warning) } .prio.l3 b { font-weight: 700; color: var(--danger) }
+.prio .scale { display: flex; gap: 2px; align-items: flex-end }
+.prio .scale i { width: 4px; box-shadow: inset 0 0 0 1px var(--line-strong) } .prio .scale i:nth-child(1) { height: 6px } .prio .scale i:nth-child(2) { height: 9px } .prio .scale i:nth-child(3) { height: 12px }
+.prio.l1 .scale i:nth-child(1) { background: var(--text-primary); box-shadow: none }
+.prio.l2 .scale i:nth-child(-n+2) { background: var(--warning); box-shadow: none }
+.prio.l3 .scale i { background: var(--danger); box-shadow: none }
+
+/* Avatar 133:72 */
+.av { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--text-on-accent); font: 700 11px/14px var(--mono); letter-spacing: .04em; flex: none; background: var(--c) }
+.av.ring { box-shadow: 0 0 0 1.5px var(--bg-surface) }
+.fence { display: inline-flex; align-items: center }
+.fence .av + .av { margin-left: -3px }
+.fence .more { font: 700 9px/12px var(--mono); color: var(--text-secondary); margin-left: 4px }
+
+/* Delivery 133:82 */
+.dlv { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 10px; height: 22px; width: 100% }
+.dlv::before { content: ''; position: absolute; inset: 0; background: var(--warning); opacity: .16 }
+.dlv.conflict::before { background: var(--danger); opacity: .12 }
+.dlv > * { position: relative }
+.dlv .ico { width: 10px; height: 8px; box-shadow: inset 0 0 0 1px var(--warning); flex: none }
+.dlv.part .ico { background: var(--warning) }
+.dlv.conflict .ico { box-shadow: none; outline: 1px dashed var(--danger); outline-offset: -1px }
+.dlv .txt { font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); white-space: nowrap }
+.dlv.conflict .txt { color: var(--danger) }
+.dlv .who { margin-left: auto }
+.dlv.mark { display: inline-flex; width: auto; height: auto; padding: 3px 6px; gap: 6px }
+.dlv.mark .who { margin-left: 0 }
+button.dlv { text-align: left }
+
+/* Sync status 133:92 */
+.sync { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; box-shadow: inset 0 0 0 1px var(--line-mark); font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); white-space: nowrap; -webkit-app-region: no-drag }
+.sync .ind { width: 4px; height: 10px; background: var(--line-mark) }
+.sync.ok { box-shadow: inset 0 0 0 1px var(--success) } .sync.ok .ind { background: var(--success) }
+.sync.pending { box-shadow: inset 0 0 0 1px var(--warning) }
+.spin { animation: spin 1s linear infinite } @keyframes spin { to { transform: rotate(360deg) } }
+
+/* Input 134:10 / Select 134:23 / Поле параметра 164:103 / Чип фильтра 164:113 / Выбор дат 187:27192 */
+.field { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 34px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); font: 400 14px/20px var(--sans); color: var(--text-primary); width: 100%; text-align: left }
+.field:focus-within, .field.open, .field:focus-visible { box-shadow: inset 0 0 0 1.5px var(--text-primary); outline: none }
+.field.error { box-shadow: inset 0 0 0 1.5px var(--danger) }
+.field.disabled { opacity: .45 }
+.field input, .field textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; padding: 0; resize: none }
+.field input::placeholder, .field textarea::placeholder, .field .ph { color: var(--text-muted) }
+.field .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.field .arr { font: 700 11px/14px var(--mono); color: var(--text-secondary); flex: none }
+.field .hint { font: 400 12px/17px var(--sans); color: var(--text-muted); flex: none }
+.field.tags { gap: 6px; flex-wrap: wrap }
+.addtag { display: inline-flex; align-items: center; padding: 2px 6px; outline: 1px dashed var(--line-strong); outline-offset: -1px; font: 400 12px/17px var(--sans); color: var(--text-secondary) }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 34px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); font: 400 14px/20px var(--sans); white-space: nowrap; flex: none }
+.chip .arr { font: 700 11px/14px var(--mono); color: var(--text-secondary) }
+.chip.open { box-shadow: inset 0 0 0 1.5px var(--text-primary) }
+.chip.active { background: var(--tint-accent); box-shadow: inset 0 0 0 1px var(--accent) }
+.chip.active .arr { color: var(--accent) }
+.dates { display: inline-flex; width: auto }
+.dates svg { flex: none }
+
+/* Checkbox / Radio / Toggle / Segment */
+.check { display: inline-flex; align-items: center; gap: 8px; font: 400 14px/20px var(--sans); text-align: left }
+.check .box { width: 16px; height: 16px; flex: none; display: grid; place-items: center; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); font: 700 11px/14px var(--mono); color: var(--text-inverse) }
+.check.on .box { background: var(--accent); box-shadow: none; color: #fff }
+.radio .dot { width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong) }
+.radio.on .dot { box-shadow: inset 0 0 0 5px var(--accent) }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font: 400 14px/20px var(--sans) }
+.toggle .sw { width: 32px; height: 16px; background: var(--line-strong); border-radius: 2px; position: relative; flex: none }
+.toggle .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 2px; background: var(--text-on-accent); transition: left .12s }
+.toggle.on .sw { background: var(--accent) } .toggle.on .sw::after { left: 18px }
+.seg { display: inline-flex } .seg button + button { margin-left: -1px }
+.seg button { padding: 6px 10px; min-height: 28px; box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); white-space: nowrap; display: inline-flex; align-items: center }
+.seg button.on { background: var(--bg-inverse); color: var(--text-inverse); box-shadow: inset 0 0 0 1px var(--bg-inverse); position: relative }
+.seg.tall button { min-height: 40px }
+
+/* Nav item 134:60 / Sidebar 135:109 */
+.side { width: 232px; flex: none; background: var(--bg-app); box-shadow: inset -1px 0 0 var(--line-strong); padding-top: 20px; display: flex; flex-direction: column; gap: 6px }
+.nav { position: relative; display: flex; align-items: center; gap: 16px; min-height: 30px; padding: 0 12px 0 24px; width: 100%; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase }
+.nav .n { color: var(--text-muted) } .nav .l { color: var(--text-secondary) }
+.nav:hover { background: var(--bg-selected) }
+.nav.on { background: var(--bg-selected) } .nav.on .l { color: var(--text-primary); font-weight: 700 } .nav.on::before { content: ''; position: absolute; left: 0; top: 0; width: 3px; height: 30px; background: var(--accent) }
+.nav .badge { margin-left: auto; font: 700 9px/12px var(--mono); color: var(--accent) }
+
+/* Menu item 134:70 / Popover 135:84 */
+.pop { position: fixed; z-index: 60; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-pop); padding: 6px 0; min-width: 200px; max-height: 70vh; overflow: auto }
+.pop.pad { padding: 6px }
+.mi { display: flex; align-items: center; gap: 8px; padding: 8px 10px; min-height: 36px; width: 100%; font: 400 14px/20px var(--sans); color: var(--text-primary); text-align: left }
+.mi:hover, .mi.on { background: var(--bg-selected) }
+.mi.danger { color: var(--danger) }
+.mi .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font: 400 14px/20px var(--sans); letter-spacing: 0; text-transform: none; color: inherit }
+.mi .right { font: 700 11px/14px var(--mono); color: var(--text-primary); flex: none }
+.mi .right.muted { color: var(--text-muted); font-weight: 400 }
+.mi:disabled { opacity: .45 }
+.pop-sep { height: 1px; background: var(--line-grid); margin: 6px 0 }
+.pop-search { padding: 4px 6px 6px }
+.pop-title { padding: 6px 10px 4px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary) }
+.pop-foot { padding: 8px 10px 4px; font: 400 12px/17px var(--sans); color: var(--text-secondary) }
+
+/* Spec cell 134:77 / Column header 134:78 */
+.spec { flex: 1 0 0; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; min-height: 34px }
+.spec + .spec { box-shadow: inset 1px 0 0 var(--line-grid) }
+.spec .k { font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.spec .v { font: 700 11px/14px var(--mono); letter-spacing: .04em; color: var(--text-primary); white-space: nowrap }
+.spec.alert .k, .spec.alert .v { color: var(--danger) }
+.colhead { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; font: 700 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary) }
+.colhead .cnt { font-weight: 500; color: var(--text-muted) }
+
+/* Toast 134:81 */
+.toast { position: fixed; z-index: 90; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--bg-inverse); color: var(--text-inverse); font: 400 14px/20px var(--sans); white-space: nowrap }
+.toast button { font: 700 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--accent) }
+
+/* Task card 135:83 */
+.card { position: relative; display: flex; flex-direction: column; width: 100%; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-strong); overflow: hidden; text-align: left; flex: none; cursor: pointer }
+.card:hover { box-shadow: inset 0 0 0 1px var(--line-mark) }
+.card.blocked { box-shadow: inset 0 0 0 1px var(--danger) }
+.card.conflict { box-shadow: none; outline: 1px dashed var(--danger); outline-offset: -1px }
+.card .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c) }
+.card .body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px 16px }
+.card .top { display: flex; align-items: center; justify-content: space-between; min-height: 20px }
+.card .num { font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.card .who { display: flex; align-items: center; gap: 6px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); max-width: 60% }
+.card .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.card .txt { display: flex; flex-direction: column; gap: 2px }
+.card .title { font: 500 14px/19px var(--sans); color: var(--text-primary); overflow-wrap: anywhere }
+.card .desc { font: 400 12px/17px var(--sans); color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.card .reason { font: 400 12px/17px var(--sans); color: var(--danger) }
+.card .tags { display: flex; gap: 6px; flex-wrap: wrap }
+.card .specs { display: flex; box-shadow: inset 0 1px 0 var(--line-grid) }
+.card.dragging { opacity: .35 }
+.card.selected { outline: 1.5px solid var(--text-primary); outline-offset: -1.5px }
+.card .stuck { font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--warning) }
+
+/* Dialog 135:94 */
+.overlay { position: fixed; inset: 40px 0 0 0; z-index: 70; background: rgba(20, 20, 20, .35); display: grid; place-items: center }
+:root[data-theme='dark'] .overlay { background: rgba(0, 0, 0, .55) }
+.dialog { position: relative; width: 480px; max-width: calc(100vw - 48px); max-height: calc(100vh - 88px); overflow: auto; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--text-primary); padding: 24px; display: flex; flex-direction: column; gap: 12px }
+.dialog::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent) }
+.dialog h3 { margin: 0; font: 600 20px/26px var(--sans); letter-spacing: -0.01em; color: var(--text-primary) }
+.dialog .txt { font: 400 14px/20px var(--sans); color: var(--text-secondary); margin: 0 }
+.dialog .acts { display: flex; gap: 8px; padding-top: 8px; flex-wrap: wrap }
+.dialog .acts.col { flex-direction: column } .dialog .acts.col .btn { width: 100% }
+.dialog .x { position: absolute; right: 12px; top: 12px }
+.dialog.wide { width: 520px } .dialog.xwide { width: 560px }
+
+/* Title bar 135:104 / Вкладка окна 172:21227 */
+.titlebar { height: 40px; flex: none; display: flex; align-items: center; gap: 0; padding: 0 12px 0 20px; background: var(--bg-app); box-shadow: inset 0 -1px 0 var(--line-strong); -webkit-app-region: drag; position: relative; z-index: 80 }
+.titlebar .path { padding-right: 20px; align-self: stretch; display: flex; align-items: center; box-shadow: inset -1px 0 0 var(--line-grid); font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); white-space: nowrap }
+.titlebar .tabs { display: flex; align-self: stretch; align-items: flex-end; overflow: hidden; -webkit-app-region: no-drag; min-width: 0 }
+.titlebar .grow { flex: 1 } .titlebar .sync { margin-right: 12px }
+.titlebar .win { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; margin-left: 4px }
+.titlebar .win button { width: 28px; height: 28px; display: grid; place-items: center; font: 400 14px/20px var(--sans); color: var(--text-secondary) }
+.titlebar .win button:hover { background: var(--bg-selected); color: var(--text-primary) }
+.wtab { position: relative; display: flex; align-items: center; gap: 10px; height: 40px; min-width: 120px; max-width: 220px; min-width: 0; padding: 0 12px 0 16px; box-shadow: inset 1px 0 0 var(--line-grid), inset -1px 0 0 var(--line-grid); margin-right: -1px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); flex: none }
+.wtab.on { background: var(--bg-app); color: var(--text-primary) }
+.wtab.on::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--accent) }
+.wtab .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.wtab .cl { font: 500 9px/12px var(--sans); color: var(--text-muted); flex: none } .wtab .cl:hover { color: var(--text-primary) }
+.wtab.wide { max-width: 260px }
+
+/* Screen header 135:132 */
+.shead { height: 72px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 24px; background: var(--bg-app); box-shadow: inset 0 -1px 0 var(--line-strong) }
+.shead h1 { margin: 0; font: 700 40px/44px var(--display); letter-spacing: -0.02em; color: var(--text-primary); white-space: nowrap; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.shead .grow { flex: 1 }
+.shead .search { width: 220px; flex: none }
+
+/* Запись истории 172:21211 */
+.hist { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 40px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid) }
+.hist .act { flex: 1; min-width: 0; font: 400 14px/20px var(--sans); color: var(--text-primary) }
+.hist .tm { font: 400 9px/12px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; flex: none }
+.hist.local { box-shadow: inset 0 0 0 1px var(--warning) }
+
+/* Строка задачи 178:228 */
+.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 44px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); width: 100%; text-align: left; flex: none; cursor: pointer }
+.row:hover { box-shadow: inset 0 0 0 1px var(--line-mark) }
+.row.blocked { box-shadow: inset 0 0 0 1px var(--danger) }
+.row.conflict { box-shadow: none; outline: 1px dashed var(--warning); outline-offset: -1px }
+.row .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c) }
+.row .handle { width: 12px; flex: none; display: flex; flex-direction: column; gap: 3px; cursor: grab } .row .handle i { height: 2px; background: var(--text-muted) }
+.row .num { width: 44px; flex: none; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.row .core { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px }
+.row .core .ttl { font: 500 14px/19px var(--sans); color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.row .meta { display: flex; align-items: center; gap: 16px; flex: none }
+.row .est { padding: 2px 6px; background: var(--bg-app); font: 700 11px/14px var(--mono); letter-spacing: .04em; color: var(--text-secondary); text-transform: uppercase }
+.row .due { font: 700 11px/14px var(--mono); letter-spacing: .04em; color: var(--text-primary) } .row .due.late { color: var(--danger) }
+.row .note { font: 400 12px/17px var(--sans); color: var(--text-secondary); white-space: nowrap }
+.row.dragging { opacity: .35 }
+.row.ghost { box-shadow: inset 0 0 0 2px var(--text-primary) }
+
+/* Карточка выбора 190:27317 / Строка метки 190:27336 / Кнопка-иконка 193:150 / Вкладка 193:158 / Строка ссылки 193:159 / Показатель 193:170 */
+.choice { display: flex; gap: 10px; padding: 12px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); text-align: left; flex: 1 0 0 }
+.choice.on { box-shadow: inset 0 0 0 1.5px var(--accent) }
+.choice .t { display: flex; flex-direction: column; gap: 4px }
+.choice .t b { font: 500 14px/19px var(--sans) } .choice .t span { font: 400 12px/17px var(--sans); color: var(--text-secondary) }
+.lrow { display: flex; align-items: center; gap: 12px; padding: 0 8px; min-height: 36px; box-shadow: inset 0 -1px 0 var(--line-grid); width: 100% }
+.lrow .grow { flex: 1 } .lrow .cnt { font: 400 12px/17px var(--sans); color: var(--text-secondary) } .lrow .del { font: 700 11px/14px var(--mono); color: var(--text-muted); width: 16px }
+.ibtn { width: 32px; height: 32px; display: grid; place-items: center; font: 500 15px/18px var(--sans); color: var(--text-secondary); flex: none }
+.ibtn:hover { background: var(--bg-selected); color: var(--text-primary) }
+.ibtn.sm { width: 28px; height: 28px }
+.tabs-row { display: flex; gap: 45px; box-shadow: inset 0 -1px 0 var(--line-grid) }
+.tab { position: relative; height: 36px; display: flex; align-items: center; font: 500 14px/19px var(--sans); color: var(--text-secondary) }
+.tab.on { color: var(--text-primary) } .tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent) }
+.link { display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 34px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); width: 100%; text-align: left }
+.link .g { font: 500 14px/17px var(--sans); color: var(--text-secondary) } .link .u { flex: 1; min-width: 0; font: 400 14px/20px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.link .rm { font: 700 11px/14px var(--mono); color: var(--text-muted); visibility: hidden } .link:hover .rm { visibility: visible }
+.metric { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); flex: 1 0 0; min-width: 0 }
+.metric.accent { background: var(--tint-accent) }
+.metric .n { font: 400 12px/17px var(--sans); color: var(--text-secondary) } .metric .v { font: 700 28px/36px var(--display); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .metric .e { font: 400 12px/17px var(--sans); color: var(--text-secondary) }
+
+/* общие блоки экранов */
+.lbl { font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary) }
+.fgroup { display: flex; flex-direction: column; gap: 4px }
+.box { background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid) }
+.dash { outline: 1px dashed var(--line-grid); outline-offset: -1px }
+.codebox { display: grid; place-items: center; min-height: 64px; background: var(--bg-app); outline: 1px dashed var(--line-mark); outline-offset: -1px; font: 600 20px/26px var(--sans); letter-spacing: .02em; user-select: text }
+.note-box { background: var(--bg-app); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px }
+.lnk { font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px }
+.err { font: 400 12px/17px var(--sans); color: var(--danger) }

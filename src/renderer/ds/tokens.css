@@ -1,0 +1,46 @@
+/* Токены дизайн-системы Крайса — значения из Figma («DS · Цвет», «DS · Размеры», текстовые стили DS/*) */
+:root {
+  --bg-app: #e4e4e2; --bg-surface: #f4f4f2; --bg-selected: #d9d9d5; --bg-inverse: #141414;
+  --line-strong: #c4c4c0; --line-grid: #d2d2ce; --line-mark: #8a8a86;
+  --text-primary: #141414; --text-secondary: #5c5c58; --text-muted: #8a8a86; --text-inverse: #e4e4e2; --text-on-accent: #ffffff;
+  --accent: #e8461e; --danger: #e8461e; --warning: #d9881a; --success: #2e9e62;
+  --tag-blue: #2f64d6; --tag-amber: #d9881a; --tag-violet: #7a4fc7; --tag-green: #2e9e62; --tag-teal: #1f8f8a; --tag-pink: #c9457e; --tag-orange: #e8461e; --tag-brown: #8a6a4a;
+  --tint-accent: #e8461e1f; --tint-danger: #e8461e1f; --tint-warning: #d9881a29; --tint-success: #2e9e6224;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --sp-2: 2px; --sp-4: 4px; --sp-6: 6px; --sp-8: 8px; --sp-10: 10px; --sp-12: 12px; --sp-16: 16px; --sp-24: 24px; --sp-32: 32px;
+  --gap-label: 4px; --gap-attached: 6px; --gap-list: 8px; --gap-inline: 10px; --gap-buttons: 12px; --gap-fields: 16px; --gap-section: 24px; --gap-block: 32px;
+  --mono: 'JetBrains Mono', ui-monospace, monospace; --sans: Inter, 'Segoe UI', sans-serif; --display: Tektur, var(--sans);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg-app: #0f0f0f; --bg-surface: #171717; --bg-selected: #1e1e1d; --bg-inverse: #ededea;
+  --line-strong: #333331; --line-grid: #242422; --line-mark: #5c5c58;
+  --text-primary: #ededea; --text-secondary: #a3a39e; --text-muted: #7a7a76; --text-inverse: #0f0f0f; --text-on-accent: #ffffff;
+  --accent: #ff5a2a; --danger: #ff5a2a; --warning: #e8a33d; --success: #4cc384;
+  --tag-blue: #5b8cf0; --tag-amber: #e8a33d; --tag-violet: #a07bea; --tag-green: #4cc384; --tag-teal: #3cb8b2; --tag-pink: #e06a9e; --tag-orange: #ff5a2a; --tag-brown: #b08d69;
+  --tint-accent: #ff5a2a31; --tint-danger: #ff5a2a31; --tint-warning: #e8a33d3d; --tint-success: #4cc38439;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* Текстовые стили (letter-spacing в Figma — проценты) */
+.t-display { font: 700 40px/44px var(--display); letter-spacing: -0.02em }
+.t-title { font: 600 20px/26px var(--sans); letter-spacing: -0.01em }
+.t-task { font: 500 14px/19px var(--sans) }
+.t-body { font: 400 14px/20px var(--sans) }
+.t-body-s { font: 400 12px/17px var(--sans) }
+.t-label { font: 500 10px/14px var(--mono); letter-spacing: 0.04em; text-transform: uppercase }
+.t-label-s { font: 400 9px/12px var(--mono); letter-spacing: 0.04em; text-transform: uppercase }
+.t-value { font: 700 11px/14px var(--mono); letter-spacing: 0.04em }
+.t-button { font: 700 10px/14px var(--mono); letter-spacing: 0.04em; text-transform: uppercase }
+.t-h { font: 700 28px/36px var(--display) }
+.c-primary { color: var(--text-primary) } .c-secondary { color: var(--text-secondary) } .c-muted { color: var(--text-muted) } .c-accent { color: var(--accent) } .c-danger { color: var(--danger) } .c-warning { color: var(--warning) } .c-success { color: var(--success) }
+
+*, *::before, *::after { box-sizing: border-box }
+html, body, #root { height: 100%; margin: 0 }
+body { background: var(--bg-app); color: var(--text-primary); font: 400 14px/20px var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none }
+input, textarea, [contenteditable] { user-select: text }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left }
+button:disabled { cursor: default }
+::-webkit-scrollbar { width: 3px; height: 3px } ::-webkit-scrollbar-thumb { background: var(--line-strong) } ::-webkit-scrollbar-track { background: transparent }
+:focus-visible { outline: 1.5px solid var(--text-primary); outline-offset: 1px }

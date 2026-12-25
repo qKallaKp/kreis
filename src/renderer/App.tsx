@@ -1,0 +1,282 @@
+// Оболочка приложения: шапка окна с вкладками, боковое меню, экраны и общие окна
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { SyncStatus, NavItem, Toast, Dialog, Button, Avatar, Delivery, Popover, IconButton } from './ds/ds'
+import { k, type Snap, type Board, type JOp, ago, instr, nameOf, summaryText, activeMembers, member, plural } from './lib'
+import { Onboarding } from './screens/Onboarding'
+import { BoardView } from './screens/Board'
+import { TaskTab } from './screens/TaskView'
+import { BacklogView } from './screens/Backlog'
+import { SearchView, ArchiveView } from './screens/Search'
+import { MembersView, InviteDialog, JoinRequestDialog } from './screens/Members'
+import { StatsView, ExportApprovals } from './screens/Stats'
+import { ParamsView } from './screens/Params'
+
+export type View = 'backlog' | 'board' | 'search' | 'archive' | 'members' | 'stats' | 'params'
+export interface Ctx {
+  snap: Snap; board: Board; journal: JOp[]; view: View; go: (v: View, opts?: any) => void
+  openTask: (id: string, asTab?: boolean) => void; say: (text: string, undo?: () => void) => void
+  act: (type: string, data: any, undo?: { type: string; data: any }[] | null, msg?: string) => Promise<any>
+  invite: () => void; searchQuery: string; setSearchQuery: (q: string) => void
+}
+export const AppCtx = createContext<Ctx>(null as any)
+export const useApp = () => useContext(AppCtx)
+
+type WinTab = { kind: 'board'; id: string } | { kind: 'task'; board: string; task: string }
+
+export function App() {
+  const [status, setStatus] = useState<any>(null)
+  const [snap, setSnap] = useState<Snap | null>(null)
+  const [boardId, setBoardId] = useState<string | null>(null)
+  const [tabs, setTabs] = useState<WinTab[]>([])
+  const [activeTab, setActiveTab] = useState(0)
+  const [view, setView] = useState<View>('board')
+  const [journal, setJournal] = useState<JOp[]>([])
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [panelTask, setPanelTask] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<null | 'invite' | 'close' | 'away' | 'newBoard'>(null)
+  const [syncPop, setSyncPop] = useState<DOMRect | null>(null)
+  const [maximized, setMaximized] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [away, setAway] = useState<{ board: string; ops: JOp[] } | null>(null)
+  const undoStack = useRef<(() => void)[]>([])
+  const toastTimer = useRef<any>(null)
+
+  const refreshStatus = useCallback(() => k.status().then(setStatus), [])
+  useEffect(() => { refreshStatus(); k.theme().then((t: string) => document.documentElement.dataset.theme = t); const o1 = k.onTheme((t: string) => (document.documentElement.dataset.theme = t)); const o2 = k.onMaximized(setMaximized); return () => { o1(); o2() } }, [])
+  useEffect(() => {
+    if (status?.vault !== 'open') return
+    k.snapshot().then(setSnap)
+    const off = k.onState(setSnap); const t = setInterval(() => k.snapshot().then(setSnap), 5000)
+    return () => { off(); clearInterval(t) }
+  }, [status?.vault])
+
+  // вкладки: доски открываются вкладками окна
+  useEffect(() => {
+    if (!snap) return
+    const ids = snap.boards.map((b) => b.id)
+    setTabs((ts) => {
+      let n = ts.filter((t) => ids.includes(t.kind === 'board' ? t.id : t.board))
+      for (const id of ids) if (!n.some((t) => t.kind === 'board' && t.id === id)) n.push({ kind: 'board', id })
+      return n.length === ts.length && n.every((t, i) => t === ts[i]) ? ts : n
+    })
+    if (!boardId || !ids.includes(boardId)) setBoardId(ids[0] || null)
+  }, [snap])
+  const board = snap?.boards.find((b) => b.id === boardId) || null
+
+  // журнал текущей доски — для истории, статистики и сводки
+  useEffect(() => { if (!board) return; k.journal(board.id).then(setJournal) }, [board?.id, board?.opsCount])
+
+  // «Пока вас не было» — после входа
+  const awayShown = useRef(false)
+  useEffect(() => {
+    if (!board || awayShown.current || !journal.length) return
+    awayShown.current = true
+    const ops = journal.filter((o) => o.author !== snap!.me.peer && o.ts > board.seenAt && board.seenAt > 0 && ['task.create', 'task.set', 'task.comment', 'member.add', 'sprint.start', 'sprint.finish'].includes(o.type) && !(o.type === 'task.set' && o.data.field === 'rank'))
+    if (ops.length) { setAway({ board: board.id, ops }); setDialog('away') }
+    k.markSeen(board.id)
+  }, [journal])
+  useEffect(() => { const t = setInterval(() => boardId && k.markSeen(boardId), 60000); return () => clearInterval(t) }, [boardId])
+
+  const say = useCallback((text: string, undo?: () => void) => {
+    clearTimeout(toastTimer.current); setToast({ text, undo }); if (undo) undoStack.current.push(undo)
+    toastTimer.current = setTimeout(() => setToast(null), 8000)
+  }, [])
+  // единственная горячая клавиша — Ctrl+Z
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' || (e.ctrlKey && e.code === 'KeyZ')) {
+        const el = document.activeElement as HTMLElement; if (el && /INPUT|TEXTAREA/.test(el.tagName)) return
+        const u = undoStack.current.pop(); if (u) { e.preventDefault(); u(); setToast({ text: 'Отменено' }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }
+      }
+    }
+    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
+  }, [])
+
+  // закрытие окна: если правки не ушли — спросить (C5)
+  useEffect(() => k.onCloseRequest(() => {
+    const s = snapRef.current; const pending = s?.boards.reduce((n, b) => n + b.pendingMine, 0) || 0
+    if (pending > 0) setDialog('close'); else k.win('quit')
+  }), [])
+  const snapRef = useRef(snap); snapRef.current = snap
+
+  if (!status) return null
+  if (status.vault !== 'open' || !snap || !snap.boards.length) {
+    return <div className="app"><TitleBar path="Крайс" maximized={maximized} />
+      {snap?.closed?.length ? <Removed c={snap.closed[0]} onOk={() => k.dismissClosed(snap.closed[0].id)} /> :
+        <Onboarding mode={status.vault} name={status.name} onDone={(b) => { refreshStatus(); if (b) setBoardId(b); k.snapshot().then(setSnap) }} />}
+    </div>
+  }
+  if (snap.closed?.length) return <div className="app"><TitleBar path="Крайс" maximized={maximized} /><Removed c={snap.closed[0]} onOk={() => k.dismissClosed(snap.closed[0].id)} /></div>
+  if (!board) return null
+  ;(window as any).__me = snap.me.peer
+
+  const openTab = tabs[activeTab]
+  const taskTab = openTab?.kind === 'task' ? openTab : null
+
+  const ctx: Ctx = {
+    snap, board, journal, view, searchQuery, setSearchQuery,
+    go: (v) => { setView(v); setPanelTask(null); const i = tabs.findIndex((t) => t.kind === 'board' && t.id === board.id); if (i >= 0) setActiveTab(i) },
+    openTask: (id, asTab) => {
+      if (asTab) { const ex = tabs.findIndex((t) => t.kind === 'task' && t.task === id); if (ex >= 0) setActiveTab(ex); else { setTabs([...tabs, { kind: 'task', board: board.id, task: id }]); setActiveTab(tabs.length) } setPanelTask(null) }
+      else setPanelTask(id)
+    },
+    say,
+    act: async (type, data, undo, msg) => {
+      const r = await k.act(board.id, type, data)
+      if (undo || msg) say(msg || 'Готово', undo ? () => { k.actMany(board.id, undo) } : undefined)
+      return r
+    },
+    invite: () => setDialog('invite'),
+  }
+
+  const others = activeMembers(board).filter((m) => !m.me)
+  const onlineNames = others.filter((m) => m.online).map((m) => m.name)
+  const sync = board.pendingMine > 0 ? { s: 'Pending' as const, t: onlineNames.length ? 'Синхронизация' : `${board.pendingMine} ${plural(board.pendingMine, 'правка', 'правки', 'правок')} ждут коллег` }
+    : !others.length ? { s: 'Ok' as const, t: 'Ты один на доске' } : onlineNames.length ? { s: 'Ok' as const, t: `Сверено · ${onlineNames.join(', ')} в сети` } : { s: 'Offline' as const, t: 'Коллеги не в сети' }
+
+  return <AppCtx.Provider value={ctx}>
+    <div className="app">
+      <TitleBar path="Крайс" maximized={maximized} sync={<SyncStatus state={sync.s} text={sync.t} onClick={() => setSyncPop(syncPop ? null : (document.querySelector('.titlebar .sync') as HTMLElement).getBoundingClientRect())} />}>
+        {tabs.map((t, i) => {
+          const b = snap.boards.find((x) => x.id === (t.kind === 'board' ? t.id : t.board)); if (!b) return null
+          const task = t.kind === 'task' ? b.tasks.find((x) => x.id === t.task) : null
+          return <div key={i} className={`wtab ${i === activeTab ? 'on' : ''} ${t.kind === 'task' ? 'wide' : ''}`} onMouseDown={() => { setActiveTab(i); setBoardId(b.id) }}>
+            <span className="nm">{t.kind === 'board' ? b.name : `${task?.num || ''} · ${task?.title || ''}`}</span>
+            {t.kind === 'task' && <button className="cl" onMouseDown={(e) => { e.stopPropagation(); const n = tabs.filter((_, j) => j !== i); setTabs(n); setActiveTab(Math.max(0, Math.min(activeTab >= i ? activeTab - 1 : activeTab, n.length - 1))) }}>✕</button>}
+          </div>
+        })}
+        <button className="wtab-add" title="Новая доска" onMouseDown={() => setDialog('newBoard')}>+</button>
+      </TitleBar>
+      {taskTab ? <TaskTab taskId={taskTab.task} onCollapse={() => { const i = tabs.findIndex((t) => t.kind === 'board' && t.id === board.id); setTabs(tabs.filter((_, j) => j !== activeTab)); setActiveTab(i < activeTab ? i : Math.max(0, i - 1)); setPanelTask(taskTab.task) }} /> :
+        <div className="body">
+          <aside className="side">
+            {(['backlog', 'board', 'search', 'archive', 'members', 'stats', 'params'] as View[]).map((v, i) =>
+              <NavItem key={v} n={'0' + (i + 1)} on={view === v} label={{ backlog: 'Бэклог', board: 'Доска', search: 'Поиск', archive: 'Архив', members: 'Участники', stats: 'Статистика', params: 'Параметры' }[v]}
+                badge={v === 'members' && snap.joinRequests.some((r) => r.board === board.id) ? '●' : v === 'stats' && board.exports.some((e) => e.state === 'pending' && board.myRights === 'full') ? '●' : undefined} onClick={() => ctx.go(v)} />)}
+          </aside>
+          <main className="main">
+            {view === 'board' && <BoardView panelTask={panelTask} setPanelTask={setPanelTask} />}
+            {view === 'backlog' && <BacklogView panelTask={panelTask} setPanelTask={setPanelTask} />}
+            {view === 'search' && <SearchView />}
+            {view === 'archive' && <ArchiveView />}
+            {view === 'members' && <MembersView />}
+            {view === 'stats' && <StatsView />}
+            {view === 'params' && <ParamsView />}
+          </main>
+        </div>}
+      {board.broken && <Broken board={board} />}
+      {syncPop && <SyncPanel anchor={syncPop} onClose={() => setSyncPop(null)} />}
+      {snap.joinRequests.filter((r) => snap.boards.some((b) => b.id === r.board)).slice(0, 1).map((r) => <JoinRequestDialog key={r.id} r={r} />)}
+      {view !== 'stats' && <ExportApprovals />}
+      {dialog === 'invite' && <InviteDialog onClose={() => setDialog(null)} />}
+      {dialog === 'newBoard' && <NewBoardDialog onClose={() => setDialog(null)} onDone={(id) => { setDialog(null); setBoardId(id); setView('board') }} />}
+      {dialog === 'close' && <CloseDialog onClose={() => setDialog(null)} />}
+      {dialog === 'away' && away && <AwayDialog ops={away.ops} onClose={() => setDialog(null)} />}
+      {toast && <Toast text={toast.text} action={toast.undo ? 'Отменить · Ctrl+Z' : undefined} onAction={() => { const u = undoStack.current.pop(); u?.(); setToast({ text: 'Отменено' }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }} />}
+    </div>
+  </AppCtx.Provider>
+}
+
+function TitleBar({ path, children, sync, maximized }: { path: string; children?: React.ReactNode; sync?: React.ReactNode; maximized?: boolean }) {
+  return <div className="titlebar">
+    <span className="path">{path}</span>
+    {children && <div className="tabs">{children}</div>}
+    <span className="grow" />
+    {sync}
+    <div className="win"><button title="Свернуть" onClick={() => k.win('min')}>—</button><button title={maximized ? 'Вернуть' : 'Развернуть'} onClick={() => k.win('max')}>{maximized ? '❐' : '□'}</button><button title="Закрыть" onClick={() => k.win('close')}>✕</button></div>
+  </div>
+}
+
+// C4 · Кто что получил — по нажатию на статус сети
+function SyncPanel({ anchor, onClose }: { anchor: DOMRect; onClose: () => void }) {
+  const { board, openTask } = useApp()
+  const others = activeMembers(board).filter((m) => !m.me)
+  const online = others.filter((m) => m.online), off = others.filter((m) => !m.online)
+  const mine = board.tasks.filter((t) => t.delivery.state === 'own')
+  const kind = (o: any) => o.type === 'task.comment' ? 'комментарий' : o.type === 'task.create' ? 'создана' : 'правка'
+  const pending = board.pendingOps.filter((o) => o.data?.id).slice(-6).reverse()
+  return <Popover anchor={anchor} onClose={onClose} width={420} align="right">
+    <div className="syncpanel">
+      <div className="sp-head"><b className="t-task">Связь с командой</b><IconButton glyph="✕" sm onClick={onClose} /></div>
+      {online.length > 0 && <><span className="lbl">В сети</span>{online.map((m) => <div key={m.peer} className="sp-row"><Avatar m={m} size={24} /><span className="t-task">{m.name}</span><span className="t-body-s c-secondary">сверено {ago(m.lastSync)}</span></div>)}</>}
+      {off.length > 0 && <><span className="lbl">Давно не в сети</span>{off.map((m) => <div key={m.peer} className="sp-row"><Avatar m={m} size={24} /><span className="t-task">{m.name}</span><span className="t-body-s c-secondary">{m.lastSync ? ago(m.lastSync) : 'ещё не сверялись'}</span></div>)}</>}
+      {!others.length && <span className="t-body c-secondary">Вы одни на доске. Пригласите коллег — правки будут сверяться автоматически.</span>}
+      <div className="sp-line" />
+      {board.pendingMine > 0 ? <>
+        <span className="lbl">{mine.length ? `Только у тебя · ${mine.length}` : `Ещё не у всех · ${board.pendingMine}`}</span>
+        {pending.map((o) => { const t = board.tasks.find((x) => x.id === o.data.id); return t && <button key={o.id} className="sp-row" onClick={() => { openTask(t.id); onClose() }}><Delivery state={t.delivery.state === 'own' ? 'own' : 'part'} mark people={(t.delivery.missing || []).map((p) => member(board, p)!).filter(Boolean)} /><span className="t-body">{t.num} · {kind(o)}</span></button> })}
+        <span className="t-body-s c-secondary">Уйдут сами, как только коллеги их заберут.</span>
+      </> : <span className="t-body-s c-secondary">Все ваши правки уже у коллег.</span>}
+      <div className="onb-row" style={{ gap: 8 }}><Button type="Secondary" onClick={() => k.syncNow()}>Сверить сейчас</Button></div>
+    </div>
+  </Popover>
+}
+
+// C5 · Закрыть, когда правки не ушли
+function CloseDialog({ onClose }: { onClose: () => void }) {
+  const { board } = useApp()
+  const items = board.pendingOps.filter((o) => o.data?.id).slice(-5).reverse()
+  const n = board.pendingMine
+  return <Dialog title={`${n} ${plural(n, 'правку', 'правки', 'правок')} пока никто не видел`} wide onClose={onClose} colActions
+    actions={<><Button wide onClick={() => { onClose(); k.win('tray') }}>Свернуть в трей и отправить, когда смогу</Button><Button type="Secondary" wide onClick={() => k.win('quit')}>Закрыть всё равно</Button></>}>
+    <div className="onb-col" style={{ gap: 8 }}>
+      {items.map((o) => { const t = board.tasks.find((x) => x.id === o.data.id); return t && <div key={o.id} className="onb-row" style={{ gap: 10 }}><Delivery state="own" mark /><span className="t-body">{t.num} · {o.type === 'task.comment' ? 'комментарий' : o.type === 'task.create' ? `создана «${t.title}»` : 'правка'}</span></div> })}
+    </div>
+    <p className="txt">Они сохранены на этом компьютере. Коллеги увидят их, когда вы с ними сверитесь: оставьте Крайс в трее или откройте его, когда будете в одной сети.</p>
+  </Dialog>
+}
+
+// C6 · Пока тебя не было
+function AwayDialog({ ops, onClose }: { ops: JOp[]; onClose: () => void }) {
+  const { board, openTask } = useApp()
+  const others = activeMembers(board).filter((m) => !m.me)
+  const fresh = others.filter((m) => m.online).map((m) => `Сверено с ${instr(m.name)} ${ago(m.lastSync)}`)
+  const stale = others.filter((m) => !m.online).map((m) => `${m.name} не в сети${m.lastSync ? ' с ' + ago(m.lastSync) : ''}`)
+  const shown = ops.slice(-4).reverse()
+  return <Dialog title={`Пока вас не было · ${ops.length} ${plural(ops.length, 'изменение', 'изменения', 'изменений')}`} wide="x" onClose={onClose} actions={<Button wide onClick={onClose}>К доске</Button>}>
+    <div className="note-box"><span className="t-body">{[...fresh, ...stale].join(' · ') || 'Коллеги пока не в сети'}</span></div>
+    <div className="onb-col" style={{ gap: 4 }}>
+      {shown.map((o) => { const t = board.tasks.find((x) => x.id === o.data?.id); return <button key={o.id} className="away-row" onClick={() => { if (t) { openTask(t.id); onClose() } }}><span className="t-body-s c-secondary">{t?.num || ''}</span><span className="t-body">{summaryText(board, o)}</span></button> })}
+      {ops.length > shown.length && <span className="t-body c-secondary">ещё {ops.length - shown.length} {plural(ops.length - shown.length, 'изменение', 'изменения', 'изменений')}</span>}
+    </div>
+    {stale.length > 0 && <span className="t-body-s c-secondary">Если у {others.filter((m) => !m.online).map((m) => m.name).join(', ')} есть правки, которых нет у остальных, они придут, когда {others.filter((m) => !m.online).length > 1 ? 'они выйдут' : 'он(а) выйдет'} на связь.</span>}
+  </Dialog>
+}
+
+// C11 · Доска недоступна
+function Removed({ c, onOk }: { c: { name: string; reason: string }; onOk: () => void }) {
+  return <div className="center-msg"><div className="onb-col" style={{ width: 480, gap: 32 }}>
+    <div className="removed-ico" />
+    <div className="onb-col" style={{ gap: 12 }}>
+      <h2 className="t-h" style={{ fontSize: 22, lineHeight: '26px' }}>Доска «{c.name}» вам больше недоступна</h2>
+      <span className="t-body c-secondary">Вас исключили из доски. Задачи, комментарии и история на этом компьютере удалены.</span>
+      <span className="t-body c-secondary">Если это ошибка, попросите {c.reason || 'коллегу с полными правами'} пригласить вас снова.</span>
+    </div>
+    <div className="onb-row" style={{ gap: 12 }}><Button onClick={onOk}>Понятно</Button></div>
+  </div></div>
+}
+
+// I9 / I21 · Доска не открылась
+function Broken({ board }: { board: Board }) {
+  const [details, setDetails] = useState(false), [diag, setDiag] = useState<any>(null)
+  useEffect(() => { k.diagnostics().then(setDiag) }, [])
+  const online = activeMembers(board).filter((m) => !m.me && m.online).map((m) => m.name)
+  const info = diag?.boards.find((b: any) => b.id === board.id)
+  return <div className="overlay" style={{ inset: '40px 0 0 0' }}><div className="dialog" style={{ width: 480 }}>
+    <div className="broken-ico">!</div>
+    <h3>Не удалось открыть доску «{board.name}»</h3>
+    <p className="txt">Файл доски на этом компьютере повреждён. {online.length ? `${online.join(' и ')} сейчас в сети: доску можно забрать у них заново.` : 'Когда коллеги будут в сети, доску можно будет забрать у них заново.'}</p>
+    {board.pendingMine > 0 && <span className="t-body c-warning">{board.pendingMine} {plural(board.pendingMine, 'правка', 'правки', 'правок')}, которые не успели уйти коллегам, восстановить не получится.</span>}
+    {details && info && <div className="note-box t-body-s c-secondary" style={{ userSelect: 'text' }}><span>Файл: {info.file}</span><span>Ошибка: часть записей не прошла проверку целостности</span><span>Последняя сверка: {Object.entries(board.members).length ? ago(Math.max(0, ...board.members.map((m) => m.lastSync || 0))) : '—'}</span>
+      <Button type="Secondary" onClick={() => copy(JSON.stringify(info, null, 2))}>Скопировать подробности</Button></div>}
+    <div className="acts"><Button type="Secondary" onClick={() => setDetails(!details)}>{details ? 'Скрыть подробности' : 'Подробности для специалиста'}</Button><Button disabled={!online.length} onClick={() => k.refetchBoard(board.id)}>Восстановить у коллег</Button></div>
+  </div></div>
+}
+const copy = (t: string) => k.copy(t)
+
+function NewBoardDialog({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
+  const [name, setName] = useState('')
+  return <Dialog title="Новая доска" onClose={onClose} text="Колонки «К работе», «В работе», «Готово». Спринты и оценку можно настроить в параметрах." actions={<><Button type="Secondary" onClick={onClose}>Отмена</Button><Button disabled={!name.trim()} onClick={async () => onDone(await k.createBoard({ name: name.trim(), columns: ['К работе', 'В работе', 'Готово'], sprints: false, unit: 'sp' }))}>Создать</Button></>}>
+    <div className="fgroup"><span className="lbl">Название</span><input className="field" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={async (e) => { if (e.key === 'Enter' && name.trim()) onDone(await k.createBoard({ name: name.trim(), columns: ['К работе', 'В работе', 'Готово'], sprints: false, unit: 'sp' })) }} /></div>
+  </Dialog>
+}

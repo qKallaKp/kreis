@@ -4,7 +4,7 @@
   "description": "Крайс — доска задач без сервера для локальной сети",
   "main": "dist/main.mjs",
   "scripts": {
-    "build:main": "esbuild src/main/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/main.mjs --external:electron --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\"",
+    "build:main": "esbuild src/main/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/main.mjs --external:electron --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\" && mkdir -p dist/assets && cp src/main/assets/* dist/assets/",
     "build:preload": "esbuild src/preload/preload.ts --bundle --platform=node --format=cjs --outfile=dist/preload.cjs --external:electron",
     "build:ui": "vite build",
     "build": "npm run build:main && npm run build:preload && npm run build:ui",
@@ -64,7 +64,8 @@
           ]
         }
       ],
-      "artifactName": "Kreis-Setup-${version}.${ext}"
+      "artifactName": "Kreis-Setup-${version}.${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
 const call = (name: string) => (...a: any[]) => ipcRenderer.invoke('kreis:' + name, ...a).then((r: any) => { if (!r.ok) throw new Error(r.error); return r.value })
-const names = ['snapshot', 'setName', 'createBoard', 'createCard', 'moveCard', 'comment', 'createInvite', 'parseInvite', 'join', 'syncNow', 'diagnostics', 'copy', 'saveReport', 'fixFirewall', 'netProfile', 'openNetworkSettings']
+const names = ['status', 'setup', 'unlock', 'unlockRecovery', 'changePassword', 'newRecoveryCode', 'resetLocal', 'setName', 'snapshot', 'journal', 'markSeen', 'act', 'actMany', 'createBoard', 'createInvite', 'join', 'decideJoin',
+  'syncNow', 'diagnostics', 'myAddress', 'connectManual', 'refetchBoard', 'dropBoard', 'dismissClosed', 'copy', 'openLink', 'saveText', 'savePdf', 'saveReport', 'fixFirewall', 'netProfile', 'openNetworkSettings', 'theme', 'setTheme', 'win']
 const api: any = Object.fromEntries(names.map((n) => [n, call(n)]))
-api.onState = (f: (s: any) => void) => { const l = (_: any, s: any) => f(s); ipcRenderer.on('kreis:state', l); return () => ipcRenderer.off('kreis:state', l) }
-api.onLog = (f: () => void) => { const l = () => f(); ipcRenderer.on('kreis:log', l); return () => ipcRenderer.off('kreis:log', l) }
+const on = (ch: string) => (f: (d: any) => void) => { const l = (_: any, d: any) => f(d); ipcRenderer.on('kreis:' + ch, l); return () => ipcRenderer.off('kreis:' + ch, l) }
+for (const ch of ['state', 'log', 'joinStep', 'closeRequest', 'maximized', 'theme']) api['on' + ch[0].toUpperCase() + ch.slice(1)] = on(ch)
 contextBridge.exposeInMainWorld('kreis', api)

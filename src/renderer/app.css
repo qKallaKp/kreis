@@ -1,0 +1,144 @@
+/* Раскладка экранов — по макетам UI-страницы (окно 1280×800: шапка 40, меню 232, шапка экрана 72, контент от x=256) */
+.grow { flex: 1 }
+.app { height: 100%; display: flex; flex-direction: column; background: var(--bg-app) }
+.body { flex: 1; min-height: 0; display: flex }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative }
+.scroll-content { flex: 1; min-height: 0; overflow: auto }
+.content { padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 24px; max-width: 1060px }
+.shead .search { min-height: 32px; width: 220px }
+.wtab-add { width: 32px; height: 40px; flex: none; font: 400 16px/20px var(--sans); color: var(--text-muted) } .wtab-add:hover { color: var(--text-primary) }
+
+/* доска */
+.cols { flex: 1; min-height: 0; display: flex; overflow-x: auto; padding-left: 16px }
+.col:first-child { box-shadow: inset 1px 0 0 var(--line-grid), inset -1px 0 0 var(--line-grid) }
+.col { width: 336px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 0; box-shadow: inset -1px 0 0 var(--line-grid); min-height: 0 }
+.col .colhead { padding: 6px 0 }
+.col-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-bottom: 24px; margin-right: -4px; padding-right: 4px }
+.col.over .col-list { background: color-mix(in srgb, var(--accent) 4%, transparent) }
+.slot { flex: none; height: 44px; display: grid; place-items: center; background: var(--tint-accent); outline: 1.5px dashed var(--accent); outline-offset: -1.5px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--accent) }
+.addtask { flex: none; height: 36px; padding: 0 11px; outline: 1px dashed var(--line-grid); outline-offset: -1px; font: 400 14px/20px var(--sans); color: var(--text-secondary); text-align: left }
+.addtask:hover { color: var(--text-primary); outline-color: var(--line-strong) }
+.newcard { flex: none; display: flex; flex-direction: column; gap: 32px; padding: 12px; background: var(--bg-surface); box-shadow: inset 0 0 0 2px var(--accent) }
+.newcard textarea { border: 0; outline: 0; background: none; resize: none; font: 500 14px/19px var(--sans); color: var(--text-primary); min-height: 40px; padding: 0 }
+.hint-card { flex: none; min-height: 140px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-surface) }
+.invite-hint { position: absolute; right: 16px; bottom: 33px; width: 380px; padding: 17px 24px 24px 25px; display: flex; flex-direction: column; gap: 16px; z-index: 5 }
+.whopop { display: flex; flex-direction: column; gap: 8px; padding: 6px 6px 4px } .who-row { display: flex; align-items: center; gap: 10px }
+
+/* задача поверх доски */
+.dim { position: fixed; inset: 40px 0 0 0; background: var(--bg-inverse); opacity: .35; z-index: 30 }
+.tpanel { position: fixed; right: 0; top: 40px; bottom: 0; width: 600px; z-index: 31; background: var(--bg-surface); box-shadow: inset 1px 0 0 var(--line-strong); display: flex; flex-direction: column }
+.tp-scroll { flex: 1; overflow-y: auto; padding: 24px 16px 24px 24px; display: flex; flex-direction: column; gap: 16px }
+.tp-scroll > .tp-head { margin-bottom: 8px }
+.tp-scroll > .tabs-row { margin-top: 8px }
+.tp-head { display: flex; flex-direction: column; gap: 2px }
+.tp-head .t-title, .title-edit { text-align: left; font: 600 20px/26px var(--sans); letter-spacing: -.01em; color: var(--text-primary); overflow-wrap: anywhere }
+.title-edit { border: 0; outline: 0; background: none; padding: 0; width: 100%; box-shadow: inset 0 -1.5px 0 var(--text-primary) }
+.tparams { display: grid; grid-template-columns: repeat(3, 160px); gap: 12px 8px; padding: 12px 8px 14px; background: var(--bg-app); width: fit-content; margin-top: -8px }
+.tparams .field { min-height: 32px; padding: 5px 10px; font-size: 14px }
+.tparams .field.tags { padding: 3px 6px; min-height: 32px }
+.blocked-box { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; box-shadow: inset 0 0 0 1px var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--bg-surface)) }
+.desc-view { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); padding: 2px 0 } .desc-view:hover { background: var(--bg-app) } .desc-view.c-muted { color: var(--text-muted) }
+.desc-edit { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; box-shadow: inset 0 0 0 2px var(--accent) }
+.desc-edit textarea { border: 0; outline: 0; resize: vertical; background: none; font: 400 14px/20px var(--sans); color: var(--text-primary); padding: 0 }
+.link-form { display: flex; flex-direction: column; gap: 8px; padding: 22px 44px 22px 44px; background: var(--bg-app); box-shadow: inset 0 0 0 2px var(--accent) }
+.conflict-box { display: flex; flex-direction: column; gap: 8px; padding: 16px 32px 16px 16px; background: var(--bg-surface); outline: 1px dashed var(--accent); outline-offset: -1px }
+.comments { display: flex; flex-direction: column; gap: 16px } .cmt-row { display: flex; gap: 10px; align-items: flex-start }
+.history { display: flex; flex-direction: column; gap: 8px }
+.cmt-input { position: sticky; bottom: -24px; background: var(--bg-surface); padding: 8px 0 0; margin-top: auto }
+.cal { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 8px }
+.cal-head { display: flex; align-items: center; gap: 12px } .cal-head button { width: 24px; height: 24px; font: 400 14px/20px var(--sans) } .cal-head button:hover { background: var(--bg-selected) }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center }
+.cal-day { height: 30px; font: 400 14px/20px var(--sans); text-align: center } .cal-day:hover { background: var(--bg-selected) }
+.cal-day.today { box-shadow: inset 0 0 0 1px var(--line-strong) } .cal-day.in { background: var(--bg-selected) } .cal-day.on { background: var(--accent); color: var(--text-on-accent); font-weight: 500 }
+.cal-quick { padding: 6px 10px; background: var(--bg-selected); font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase }
+.swatches { display: flex; gap: 8px; margin-top: 4px } .sw { width: 20px; height: 20px; border-radius: 50% } .sw.on { box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--text-primary) }
+.est-q { width: 34px; height: 32px; background: var(--bg-selected); font: 500 14px/19px var(--sans); text-align: center } .est-q.on { background: var(--accent); color: var(--text-on-accent) }
+
+/* задача во вкладке */
+.ttab { flex: 1; min-height: 0; overflow: auto; padding: 32px; display: flex; flex-direction: column; gap: 24px }
+.ttab-head { display: flex; align-items: flex-end; gap: 24px }
+.tab-title { text-align: left; font: 600 28px/34px var(--sans); color: var(--text-primary) }
+.ttab-cols { display: flex; gap: 32px; align-items: flex-start }
+.ttab-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 24px; max-width: 844px }
+.ttab-side { width: 340px; flex: none; padding: 16px 17px 24px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0 }
+.ttab .cmt-input { position: static }
+
+/* вход */
+.onb { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 40px 0 }
+.onb-col { display: flex; flex-direction: column; gap: 24px }
+.onb-row { display: flex; align-items: center; gap: 12px }
+.onb-head { display: flex; flex-direction: column; gap: 4px } .onb-head p { margin: 0 }
+.t-h { margin: 0; color: var(--text-primary) }
+.pick { flex: 1; height: 260px; padding: 32px; display: flex; flex-direction: column; gap: 24px; text-align: left; position: relative }
+.pick:hover { box-shadow: inset 0 0 0 1.5px var(--accent) }
+.pick-ico { width: 48px; height: 48px; background: var(--bg-selected); display: grid; place-items: center; font: 400 22px/1 var(--sans); color: var(--text-secondary) }
+.pick-go { position: absolute; left: 32px; bottom: 32px }
+.colrow { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px }
+.colrow input { flex: 1; border: 0; outline: 0; background: none; font: 400 14px/20px var(--sans); color: var(--text-primary) }
+.colrow.dragging, .pcol.dragging { opacity: .4 }
+.grip { width: 12px; flex: none; display: flex; flex-direction: column; gap: 3px; cursor: grab } .grip i { height: 2px; background: var(--text-muted) }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; min-height: 64px }
+.jstep { display: flex; align-items: center; gap: 16px; height: 44px; padding: 0 16px } .jstep.bad { box-shadow: inset 0 0 0 1px var(--danger) } .jstep.cur { box-shadow: inset 0 0 0 2px var(--accent) }
+.pcrow { display: flex; align-items: center; gap: 12px; padding: 0 14px; height: 60px; text-align: left } .pcrow:hover { box-shadow: inset 0 0 0 2px var(--accent) }
+.center-msg { flex: 1; display: grid; place-items: center }
+.removed-ico { width: 72px; height: 72px; background: var(--bg-inverse) }
+.broken-ico { width: 72px; height: 72px; border-radius: 50%; background: var(--tint-danger); display: grid; place-items: center; font: 700 28px/1 var(--display); color: var(--danger) }
+
+/* бэклог */
+.rows { display: flex; flex-direction: column; gap: 8px }
+.row-acts { display: flex; gap: 6px } .row-acts.h { display: none } .row:hover .row-acts.h { display: flex }
+.sprint-cur { display: flex; align-items: center; gap: 16px; padding: 9px 16px; min-height: 48px; background: var(--bg-app); box-shadow: inset 0 0 0 1px var(--line-grid) }
+.sprint-draft { display: flex; flex-direction: column; gap: 16px; padding: 15px 17px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid) }
+.sprint-draft.hot { box-shadow: inset 0 0 0 1px var(--accent) }
+.dropzone { min-height: 72px; display: grid; place-items: center; outline: 1px dashed var(--line-grid); outline-offset: -1px; font: 400 14px/20px var(--sans); color: var(--text-secondary); text-align: center }
+.slot-row { justify-content: center; background: var(--tint-accent); box-shadow: none; outline: 1.5px dashed var(--accent); outline-offset: -1.5px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--accent); cursor: default }
+.row .btn { min-height: 28px; padding: 6px 10px }
+.load { display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+.load-bar { position: relative; width: 323px; height: 10px; background: var(--line-grid) }
+.load-bar i { position: absolute; top: 0; bottom: 0; left: 0 }
+.load-bar .norm { background: var(--accent) } .load-bar .over { background: var(--text-muted) } .load-bar .add { background: var(--tint-danger); outline: 1px dashed var(--danger); outline-offset: -1px }
+.load-bar .mark { width: 2px; top: -4px; bottom: -4px; background: var(--text-primary) }
+.empty { align-self: center; width: 440px; padding: 32px 0; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center }
+.empty-ico { width: 72px; height: 72px; border-radius: 50%; background: var(--bg-selected) }
+
+/* участники */
+.mtable-head, .mtable-row { display: grid; grid-template-columns: 220px 110px 110px 240px 1fr 64px; align-items: center; gap: 16px; padding: 0 16px }
+.mtable-head { height: 36px } .mtable-row { min-height: 52px; margin-top: -1px } .mtable-row.sel { box-shadow: inset 0 0 0 1px var(--accent) }
+.contour { display: inline-flex; padding: 5px 15px; background: var(--bg-selected); font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase }
+.fill { position: relative; display: block; height: 6px; background: var(--line-grid); width: 169px; max-width: 100% } .fill i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text-muted) }
+.conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+.conn-warn { display: flex; align-items: center; gap: 16px; padding: 12px 16px; background: var(--tint-danger) }
+.kv { display: flex; justify-content: space-between; gap: 12px; font: 400 13px/18px var(--sans) } .kv span { color: var(--text-secondary) } .kv b { font-weight: 500; text-align: right; user-select: text }
+.log { background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); padding: 10px 12px; max-height: 280px; overflow: auto; font: 400 11px/16px var(--mono); user-select: text } .log .warn { color: var(--warning) } .log .error { color: var(--danger) }
+
+/* статистика */
+.metrics { display: flex; gap: 12px }
+.charts { display: flex; gap: 16px }
+.chart { padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.svgchart { display: block; margin-top: 8px } .svgchart text { font: 400 12px/17px var(--sans); fill: var(--text-secondary) } .svgchart .lab { font: 500 10px/14px var(--mono); text-transform: uppercase; fill: var(--text-primary) }
+.stable { display: flex; flex-direction: column; padding: 0 7px 8px }
+.st-row { display: grid; grid-template-columns: 140px 140px 160px 280px 130px 1fr; align-items: center; gap: 12px; min-height: 60px; padding: 0 16px; box-shadow: inset 0 -1px 0 var(--bg-selected); text-align: left } .st-row.head { min-height: 40px } button.st-row:hover { background: var(--bg-app) }
+.ptable { padding: 16px 24px 24px; display: flex; flex-direction: column }
+.pt-row { display: grid; grid-template-columns: 240px repeat(4, 1fr); align-items: center; gap: 16px; min-height: 44px; box-shadow: inset 0 -1px 0 var(--bg-selected) } .pt-row.head { min-height: 32px } .pt-row:last-child { box-shadow: none }
+.stuck-item { display: flex; gap: 12px; align-items: center; padding: 12px; text-align: left } .stuck-item:hover { box-shadow: inset 0 0 0 1px var(--line-mark) }
+.exp-row { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 10px; text-align: left }
+.exp-seg { padding: 6px 12px; box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 10px/14px var(--mono); text-transform: uppercase; margin-right: -1px } .exp-seg.on { background: var(--bg-inverse); color: var(--text-inverse) }
+.exp-note { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid) } .exp-note.ok { box-shadow: inset 0 0 0 1px var(--success) } .exp-note.no { box-shadow: inset 0 0 0 1px var(--danger) }
+
+/* параметры */
+.params-grid { display: grid; grid-template-columns: 440px 440px; gap: 40px; align-items: start }
+.rate { width: 44px; border: 0; outline: 0; box-shadow: inset 0 -1.5px 0 var(--text-primary); background: none; font: 500 14px/19px var(--sans); color: var(--text-primary); text-align: center }
+.pcol { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px }
+.pcol-name { flex: 1; text-align: left } .pcol-in { flex: 1; border: 0; outline: 0; background: none; font: 400 14px/20px var(--sans); color: var(--text-primary) }
+.pcol-mark { padding: 5px 12px; background: var(--bg-selected); font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary) }
+.pcol-x { width: 24px; height: 24px; font: 400 18px/24px var(--sans); color: var(--text-muted); text-align: center } .pcol-x:disabled { opacity: .3 } .pcol-x:not(:disabled):hover { color: var(--danger) }
+.addcol { height: 40px; padding: 0 12px; outline: 1px dashed var(--line-grid); outline-offset: -1px; font: 400 14px/20px var(--sans); color: var(--text-secondary); text-align: left }
+.label-edit { display: flex; flex-direction: column; gap: 12px; padding: 14px; box-shadow: inset 0 0 0 2px var(--accent) }
+
+/* связь в шапке */
+.syncpanel { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px }
+.sp-head { display: flex; align-items: center; justify-content: space-between }
+.sp-row { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 28px } button.sp-row:hover { background: var(--bg-app) }
+.sp-line { height: 1px; background: var(--line-grid) }
+.away-row { display: flex; gap: 16px; align-items: baseline; text-align: left; padding: 2px 0 } .away-row .t-body-s { width: 44px; flex: none }
