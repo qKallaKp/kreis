@@ -2,7 +2,7 @@
 import { tx } from '../i18n'
 import React, { useMemo, useState } from 'react'
 import { Button, Segment, FilterChip, Input, Tag, Priority, Avatar, Delivery, Popover, Checkbox, Radio, DatePickerField, Dialog, PRIO } from '../ds/ds'
-import { useApp } from '../App'
+import { useApp, useMiddleOpen } from '../App'
 import { type Board, type Task, k, member, labelOf, estText, sumEst, dayDot, dayShort, dayLong, datesRange, isLate, activeSprint, draftSprint, backlogTasks, byRank, finalCol, tasksWord, plural, addDays, today, unitShort, estVal, parseDay, isoDay, activeMembers, stripeColor } from '../lib'
 import { TaskPanel, Calendar } from './TaskView'
 
@@ -10,7 +10,8 @@ import { TaskPanel, Calendar } from './TaskView'
 export function TaskRow({ b, t, note, onOpen, actions, hoverActions, handle, dragging, onDragStart, onDragEnd, ghost, showPriority = true, showDue = true }: { b: Board; t: Task; note?: string; onOpen: () => void; actions?: { label: string; primary?: boolean; on: () => void }[]; hoverActions?: boolean; handle?: boolean; dragging?: boolean; onDragStart?: (e: React.DragEvent) => void; onDragEnd?: () => void; ghost?: boolean; showPriority?: boolean; showDue?: boolean }) {
   const a = member(b, t.assignee); const blocked = t.labels.includes('blocked'); const stripe = stripeColor(b, t)
   const people = (t.delivery.missing || []).map((p) => member(b, p)!).filter(Boolean)
-  return <div className={`row ${blocked ? 'blocked' : ''} ${t.delivery.state === 'conflict' ? 'conflict' : ''} ${dragging ? 'dragging' : ''} ${ghost ? 'ghost' : ''}`} onClick={onOpen} draggable={!!onDragStart} onDragStart={onDragStart} onDragEnd={onDragEnd}>
+  const mid = useMiddleOpen(t.id)
+  return <div {...mid} className={`row ${blocked ? 'blocked' : ''} ${t.delivery.state === 'conflict' ? 'conflict' : ''} ${dragging ? 'dragging' : ''} ${ghost ? 'ghost' : ''}`} onClick={onOpen} draggable={!!onDragStart} onDragStart={onDragStart} onDragEnd={onDragEnd}>
     {stripe && <span className="stripe" style={{ '--c': stripe } as any} />}
     {handle && <span className="handle"><i /><i /><i /></span>}
     <span className="num">{t.num}</span>

@@ -16,12 +16,18 @@ import { ParamsView } from './screens/Params'
 export type View = 'backlog' | 'board' | 'search' | 'archive' | 'members' | 'stats' | 'params'
 export interface Ctx {
   snap: Snap; board: Board; journal: JOp[]; view: View; go: (v: View, opts?: any) => void
-  openTask: (id: string, asTab?: boolean) => void; say: (text: string, undo?: () => void) => void
+  openTask: (id: string, asTab?: boolean, background?: boolean) => void; say: (text: string, undo?: () => void) => void
   act: (type: string, data: any, undo?: { type: string; data: any }[] | null, msg?: string) => Promise<any>
   invite: () => void; searchQuery: string; setSearchQuery: (q: string) => void
 }
 export const AppCtx = createContext<Ctx>(null as any)
 export const useApp = () => useContext(AppCtx)
+const NO_OPS: JOp[] = []
+// средняя кнопка мыши по карточке/строке задачи — открыть задачу во вкладке окна
+export function useMiddleOpen(id: string) {
+  const { openTask } = useApp()
+  return { onMouseDown: (e: React.MouseEvent) => { if (e.button === 1) e.preventDefault() }, onAuxClick: (e: React.MouseEvent) => { if (e.button === 1) { e.preventDefault(); e.stopPropagation(); openTask(id, true, true) } } }
+}
 
 type WinTab = { kind: 'board'; id: string } | { kind: 'task'; board: string; task: string }
 
@@ -39,7 +45,7 @@ export function App() {
   const [sideW, setSideW] = useState(() => { try { return Number(localStorage.getItem('kreis.sideW')) || 232 } catch { return 232 } })
   const setSide = (w: number) => { const v = Math.round(Math.min(400, Math.max(64, w))); setSideW(v); try { localStorage.setItem('kreis.sideW', String(v)) } catch {} }
   const [view, setView] = useState<View>('board')
-  const [journal, setJournal] = useState<JOp[]>([])
+  const [journalOf, setJournalOf] = useState<{ board: string; ops: JOp[] }>({ board: '', ops: [] })
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panelTask, setPanelTask] = useState<string | null>(null)
   const [dialog, setDialog] = useState<null | 'invite' | 'close' | 'away' | 'newBoard'>(null)
@@ -80,7 +86,9 @@ export function App() {
   const board = snap?.boards.find((b) => b.id === boardId) || null
 
   // журнал текущей доски — для истории, статистики и сводки
-  useEffect(() => { if (!board) return; k.journal(board.id).then(setJournal) }, [board?.id, board?.opsCount])
+  useEffect(() => { if (!board) return; const id = board.id; k.journal(id).then((ops: JOp[]) => setJournalOf({ board: id, ops })) }, [board?.id, board?.opsCount])
+  // журнал другой доски не показываем: пока грузится новый — пусто, а не чужие цифры
+  const journal = board && journalOf.board === board.id ? journalOf.ops : NO_OPS
 
   // «Пока вас не было» — после входа
   const awayShown = useRef(false)
@@ -132,8 +140,12 @@ export function App() {
   const ctx: Ctx = {
     snap, board, journal, view, searchQuery, setSearchQuery,
     go: (v) => { setView(v); setPanelTask(null); const i = tabs.findIndex((t) => t.kind === 'board' && t.id === board.id); if (i >= 0) setActiveTab(i) },
-    openTask: (id, asTab) => {
-      if (asTab) { const ex = tabs.findIndex((t) => t.kind === 'task' && t.task === id); if (ex >= 0) setActiveTab(ex); else { setTabs([...tabs, { kind: 'task', board: board.id, task: id }]); setActiveTab(tabs.length) } setPanelTask(null) }
+    openTask: (id, asTab, background) => {
+      if (asTab) {
+        const ex = tabs.findIndex((t) => t.kind === 'task' && t.task === id)
+        if (background) { if (ex < 0) { setTabs([...tabs, { kind: 'task', board: board.id, task: id }]); const tt = board.tasks.find((x) => x.id === id); say(tx("{0} открыта во вкладке", tt?.num || '')) } return }
+        if (ex >= 0) setActiveTab(ex); else { setTabs([...tabs, { kind: 'task', board: board.id, task: id }]); setActiveTab(tabs.length) } setPanelTask(null)
+      }
       else setPanelTask(id)
     },
     say,
@@ -175,7 +187,7 @@ export function App() {
               <NavItem key={v} n={'0' + (i + 1)} on={view === v} label={{ backlog: tx("Бэклог"), board: tx("Доска"), search: tx("Поиск"), archive: tx("Архив"), members: tx("Участники"), stats: tx("Статистика"), params: tx("Параметры") }[v]}
                 badge={v === 'members' && snap.joinRequests.some((r) => r.board === board.id) ? '●' : v === 'stats' && board.exports.some((e) => e.state === 'pending' && board.myRights === 'full') ? '●' : undefined} onClick={() => ctx.go(v)} />)}
           </aside>
-          <main className="main">
+          <main className="main" key={board.id}>
             {view === 'board' && <BoardView panelTask={panelTask} setPanelTask={setPanelTask} />}
             {view === 'backlog' && <BacklogView panelTask={panelTask} setPanelTask={setPanelTask} />}
             {view === 'search' && <SearchView />}

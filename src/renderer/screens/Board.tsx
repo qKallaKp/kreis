@@ -2,7 +2,7 @@
 import { tx } from '../i18n'
 import React, { useMemo, useRef, useState } from 'react'
 import { Button, ColumnHeader, Delivery, Avatar, Tag, Priority, SpecCell, MenuItem, Popover, Input, usePop } from '../ds/ds'
-import { useApp } from '../App'
+import { useApp, useMiddleOpen } from '../App'
 import { type Board, type Task, boardTasks, boardTitle, member, activeMembers, stripeColor, labelOf, estText, dayDot, isLate, finalCol, byRank, backlogTasks, stuckDays, ago, plural, colName, activeSprint } from '../lib'
 import { TaskPanel, PrioMenu, AssigneeMenu, DueMenu } from './TaskView'
 
@@ -16,7 +16,8 @@ export function TaskCard({ b, t, onOpen, onMenu, dragging, onDragStart, onDragEn
   const stripe = stripeColor(b, t)
   const people = (t.delivery.state === 'conflict' ? t.delivery.who : t.delivery.missing || []).map((p) => member(b, p)!).filter(Boolean)
   const late = isLate(t.due) && t.column !== finalCol(b)
-  return <div className={`card ${blocked ? 'blocked' : ''} ${conflict ? 'conflict' : ''} ${dragging ? 'dragging' : ''}`} draggable={!!onDragStart} onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onOpen} onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e) } : undefined}>
+  const mid = useMiddleOpen(t.id)
+  return <div {...mid} className={`card ${blocked ? 'blocked' : ''} ${conflict ? 'conflict' : ''} ${dragging ? 'dragging' : ''}`} draggable={!!onDragStart} onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onOpen} onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu(e) } : undefined}>
     {stripe && <span className="stripe" style={{ '--c': stripe } as any} />}
     <div className="body">
       <div className="top"><span className="num">{t.num}</span><span className="who">{a ? <><Avatar m={a} /><span>{a.name}</span></> : <span>—</span>}</span></div>
