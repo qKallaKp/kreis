@@ -12,7 +12,7 @@ export interface Task {
   movedTs: number; columnSince: number; startedTs: number | null; doneTs: number | null; archivedTs: number | null; field: Record<string, string>
   delivery: { state: 'ok' | 'own' | 'part' | 'conflict'; missing?: string[]; who?: string[] }
 }
-export interface Sprint { id: string; num: number; start: string; end: string; state: 'draft' | 'active' | 'done'; startedTs?: number; finishedTs?: number; planned?: number; plannedTasks?: number; done?: number; doneTasks?: number; carried?: number }
+export interface Sprint { id: string; num: number; start: string; end: string; state: 'draft' | 'active' | 'done'; startedTs?: number; finishedTs?: number; planned?: number; plannedTasks?: number; done?: number; doneTasks?: number; carried?: number; taskIds?: string[] }
 export interface Board {
   id: string; name: string; prefix: string; columns: Column[]; labels: Label[]; members: Member[]; tasks: Task[]; sprints: Sprint[]
   params: { sprints: boolean; unit: Unit; rate: number; sprintDays: number; successPct: number; unitChanges: { ts: number; from: Unit; to: Unit }[] }

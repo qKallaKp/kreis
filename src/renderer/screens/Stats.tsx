@@ -55,7 +55,7 @@ function SprintStats({ mode }: { mode: 'est' | 'count' }) {
   const unit = mode === 'count' ? 'задач' : unitShort(b.params.unit)
   const val = (t: Task) => (mode === 'count' ? 1 : estVal(t.estimate, b.params.unit, b.params.rate) || 0)
   const mv = useMemo(() => moves(journal, b), [journal])
-  const sprintTasks = (id: string) => b.tasks.filter((t) => t.sprint === id && (t.where === 'board' || t.where === 'done'))
+  const sprintTasks = (id: string) => { const sp = b.sprints.find((x) => x.id === id); return sp?.taskIds ? b.tasks.filter((t) => sp.taskIds!.includes(t.id)) : b.tasks.filter((t) => t.sprint === id && (t.where === 'board' || t.where === 'done')) }
   const anyEst = b.tasks.some((t) => t.estimate)
   if (!sprints.length || (mode === 'est' && !anyEst)) return <div className="empty" style={{ marginTop: 80 }}>
     <b className="t-title">Статистика появится после первого спринта</b>

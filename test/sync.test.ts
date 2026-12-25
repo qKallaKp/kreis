@@ -77,6 +77,11 @@ ok(await until(() => !C2.boards.has(bid)), 'данные доски удален
   ok(t(d).where === 'done', 'сделанная до спринта ушла с доски в сделанные')
   ok(t(n).where === 'board' && t(n).column === cols[0], 'задача из черновика на доске в первой колонке')
   ok(bs.sprints.find((s: any) => s.id === 'sp1').plannedTasks === 2, 'в плане спринта 2 задачи')
+  // BUG-5: незаконченная задача вернулась в бэклог, но в итогах спринта остаётся
+  await A2.act(sb, 'task.set', { id: a, field: 'column', value: cols[2] })
+  await A2.act(sb, 'sprint.finish', { id: 'sp1', carry: 'backlog' })
+  const s1 = (A2.snapshot().boards.find((b: any) => b.id === sb) as any).sprints.find((s: any) => s.id === 'sp1')
+  ok(s1.taskIds?.length === 2 && s1.doneTasks === 1 && s1.carried === 1, 'итоги спринта: 1 из 2, одна перенесена')
 }
 await A2.stop(); await B2.stop(); await C2.stop()
 console.log(process.exitCode ? 'ЕСТЬ ОШИБКИ' : 'ВСЁ ПРОШЛО')

@@ -41,7 +41,7 @@ export interface Task {
   startedTs: number | null; doneTs: number | null; archivedTs: number | null
   field: Record<string, string> // поле → id последней правки
 }
-export interface Sprint { id: string; num: number; start: string; end: string; state: 'draft' | 'active' | 'done'; startedTs?: number; finishedTs?: number; planned?: number; plannedTasks?: number; done?: number; doneTasks?: number; carried?: number }
+export interface Sprint { id: string; num: number; start: string; end: string; state: 'draft' | 'active' | 'done'; startedTs?: number; finishedTs?: number; planned?: number; plannedTasks?: number; done?: number; doneTasks?: number; carried?: number; taskIds?: string[] }
 export interface Invite { hash: string; exp: number; rights: Rights; by: string; used?: string; declined?: boolean }
 export interface ExportReq { id: string; by: string; ts: number; scope: any; state: 'pending' | 'ok' | 'no'; decidedBy?: string; decidedTs?: number }
 export interface BoardState {
@@ -230,6 +230,8 @@ export function deriveState(input: Op[]): BoardState | null {
         const next = d.next ? st.sprintList.find((x) => x.id === d.next && x.state === 'draft') : null
         const top = Math.min(0, ...Object.values(st.tasks).filter((t) => t.where === 'backlog').map((t) => t.rank)) - 1
         let i = 0
+        // состав спринта запоминаем до переноса: иначе вернувшиеся в бэклог задачи выпадут из итогов
+        s.taskIds = Object.values(st.tasks).filter((t) => t.sprint === s.id && (t.where === 'board' || t.where === 'done')).map((t) => t.id)
         for (const t of Object.values(st.tasks)) {
           if (t.sprint !== s.id || t.where !== 'board') continue
           if (t.column === final) { t.where = 'done'; done += convertEstimate(t.estimate, 'sp', st.rate) || 0; doneN++ }
