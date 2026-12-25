@@ -3,6 +3,7 @@ import { tx } from '../i18n'
 import React, { useEffect, useState } from 'react'
 import { Button, Input, Checkbox, ChoiceCard, Toggle, Logo, Toast } from '../ds/ds'
 import { k, copy, addDays, today, gen, acc, dat } from '../lib'
+import { useUpdate } from './Update'
 
 type Step = 'hello' | 'recovery' | 'start' | 'new' | 'code' | 'join' | 'manual' | 'other' | 'login' | 'forgot' | 'newpass'
 
@@ -140,6 +141,28 @@ function JoinCode({ onBack, onNext, initialError }: { onBack: () => void; onNext
   </div>
 }
 
+// A14 · на доске Крайс новее — со старой версией доска показалась бы иначе, чем у остальных
+function OldVersion({ who, need, onBack, onRetry }: { who: string; need?: string; onBack: () => void; onRetry: () => void }) {
+  const u = useUpdate()
+  const [asked, setAsked] = useState(false)
+  const st = u?.state
+  return <div className="onb-col" style={{ width: 400, gap: 32 }}>
+    <div className="onb-col" style={{ gap: 12 }}>
+      <h2 className="t-h">{tx("Нужна новая версия Крайса")}</h2>
+      <p className="t-body c-secondary">{who ? tx("У {0} Крайс {1}, у вас — {2}.", gen(who), need || tx("новее"), u?.current || '—') : tx("На этой доске Крайс {0}, у вас — {1}.", need || tx("новее"), u?.current || '—')} {tx("Старая версия показала бы доску не так, как у остальных, поэтому вход закрыт до обновления.")}</p>
+      <p className="t-body c-secondary">{tx("Код приглашения не сгорел — после обновления введите его снова.")}</p>
+    </div>
+    {st === 'downloading' ? <div className="note-box"><b className="t-task">{tx("Скачиваем обновление · {0}%", u!.percent ?? 0)}</b></div>
+      : st === 'ready' ? <Button wide onClick={() => k.installUpdate('now')}>{tx("Перезапустить и обновить")}</Button>
+      : st === 'available' ? <Button wide onClick={() => k.downloadUpdate()}>{tx("Скачать версию {0}", u!.version)}</Button>
+      : <div className="onb-col" style={{ gap: 8 }}>
+        <Button wide disabled={st === 'checking'} onClick={() => { setAsked(true); k.checkUpdate() }}>{st === 'checking' ? tx("Проверяем…") : tx("Проверить обновления")}</Button>
+        {asked && (st === 'none' || st === 'error') && <span className="t-body-s c-secondary">{st === 'none' ? tx("GitHub не нашёл версию новее. Попросите {0} прислать установщик или ссылку на него.", who ? acc(who) : tx("коллегу")) : tx("Не удалось проверить: {0}", u!.error || '')}</span>}
+      </div>}
+    <div className="onb-row" style={{ gap: 8 }}><Button type="Secondary" onClick={onRetry}>{tx("Попробовать снова")}</Button><Button type="Ghost" onClick={onBack}>{tx("Назад")}</Button></div>
+  </div>
+}
+
 function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther }: { code: string; manual: string; onDone: (b: string) => void; onNewCode: (c?: string) => void; onCancel: () => void; onManual: () => void; onOther: (addr: string) => void }) {
   const [st, setSt] = useState<any>({ stage: 'search' }), [res, setRes] = useState<any>(null), [details, setDetails] = useState(false), [diag, setDiag] = useState<any>(null), [run, setRun] = useState(0), [nets, setNets] = useState<any[]>([])
   useEffect(() => {
@@ -153,6 +176,7 @@ function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther 
   useEffect(() => { if (res && !res.ok) k.diagnostics().then(setDiag) }, [res])
   const who = st.who && !/^компьютер|^\d/.test(st.who) ? st.who : tx("коллеги")
   const named = who !== tx("коллеги")
+  if (res && !res.ok && res.reason === 'oldVersion') return <OldVersion who={named ? who : ''} need={res.need} onBack={onCancel} onRetry={() => onNewCode(code)} />
   if (res && !res.ok && res.reason === 'slow') return <JoinCode onBack={onCancel} onNext={(c) => onNewCode(c)} initialError={tx("Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.")} />
   if (res && !res.ok && res.reason === 'badCode') return <JoinCode onBack={onCancel} onNext={(c) => onNewCode(c)} initialError={tx("Код устарел, уже использован или набран с ошибкой: он действует 24 часа и только для одного человека. Попросите новый.")} />
   const stages = ['found', 'connected', 'waiting', 'done']

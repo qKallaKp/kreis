@@ -3,7 +3,7 @@ import { tx } from './i18n'
 import { useUpdate, UpdateChip, UpdateOffer, UpdateDialog } from './screens/Update'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { SyncStatus, NavItem, Toast, Dialog, Button, Avatar, Delivery, Popover, IconButton } from './ds/ds'
-import { k, type Snap, type Board, type JOp, ago, instr, nameOf, summaryText, activeMembers, member, plural } from './lib'
+import { k, type Snap, type Board, type JOp, ago, instr, gen, nameOf, summaryText, activeMembers, member, plural } from './lib'
 import { Onboarding } from './screens/Onboarding'
 import { BoardView } from './screens/Board'
 import { TaskTab } from './screens/TaskView'
@@ -190,6 +190,7 @@ export function App() {
                 badge={v === 'members' && snap.joinRequests.some((r) => r.board === board.id) ? '●' : v === 'stats' && board.exports.some((e) => e.state === 'pending' && board.myRights === 'full') ? '●' : undefined} onClick={() => ctx.go(v)} />)}
           </aside>
           <main className="main" key={board.id}>
+            <VersionBanner board={board} />
             {view === 'board' && <BoardView panelTask={panelTask} setPanelTask={setPanelTask} />}
             {view === 'backlog' && <BacklogView panelTask={panelTask} setPanelTask={setPanelTask} />}
             {view === 'search' && <SearchView />}
@@ -317,3 +318,24 @@ function NewBoardDialog({ onClose, onDone }: { onClose: () => void; onDone: (id:
     <div className="fgroup"><span className="lbl">{tx("Название")}</span><input className="field" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={async (e) => { if (e.key === 'Enter' && name.trim()) onDone(await k.createBoard({ name: name.trim(), columns: [tx("К работе"), tx("В работе"), tx("Готово")], sprints: false, unit: 'sp' })) }} /></div>
   </Dialog>
 }
+
+// у кого-то из участников другая версия правил доски: молча расходиться нельзя — говорим и предлагаем обновиться
+function VersionBanner({ board }: { board: Board }) {
+  const [hidden, setHidden] = useState<string>('')
+  const me = board.members.find((m) => m.me)
+  const mine = me?.ver?.model
+  const odd = activeMembers(board).filter((m) => !m.me && m.ver && mine && m.ver.model !== mine)
+  const key = odd.map((m) => m.peer + m.ver!.model).join()
+  if (!odd.length || hidden === key) return null
+  const newer = odd.filter((m) => m.ver!.model > mine!), older = odd.filter((m) => m.ver!.model < mine!)
+  const names = (l: typeof odd) => l.map((m) => gen(m.name)).join(tx(" и "))
+  const v = (l: typeof odd) => l[0].ver!.app && l[0].ver!.app !== me?.ver?.app ? ` (${l[0].ver!.app})` : ''
+  return <div className="ver-banner">
+    <span className="t-body">{newer.length ? tx("У {0} Крайс новее{1}. Обновитесь — пока версии разные, доска у вас может выглядеть не так, как у них.", names(newer), v(newer))
+      : tx("У {0} старая версия Крайса{1}. Пока не обновятся, доска у вас может выглядеть по-разному. Попросите открыть Параметры → Проверить обновления.", names(older), v(older))}</span>
+    <span className="grow" />
+    {newer.length > 0 && <Button onClick={() => { k.checkUpdate(); dispatchEvent(new Event('kreis:openUpdate')) }}>{tx("Проверить обновления")}</Button>}
+    <Button type="Ghost" onClick={() => setHidden(key)}>{tx("Скрыть")}</Button>
+  </div>
+}
+

@@ -1,6 +1,7 @@
 // Три узла на одном компьютере: вход по коду с подтверждением, доставка, ретрансляция, конфликт, исключение, шифрование.
 import { Core, codeHash } from '../src/core/core.js'
 import { classifyTarget } from '../src/main/links.js'
+import { MODEL_VERSION, deriveState } from '../src/core/model.js'
 import { rmSync, readFileSync, readdirSync } from 'node:fs'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const ok = (c: any, m: string) => { if (!c) { console.error('FAIL', m); process.exitCode = 1 } else console.log('ok  ', m) }
@@ -122,6 +123,41 @@ ok(await until(() => !C2.boards.has(bid)), 'данные доски удален
   ok(got === 0, 'поддельная правка не открыла доску чужому компьютеру')
   ok(!(A2 as any).state(bid).members[D.peerId], 'чужой не стал участником')
   await D.stop()
+}
+// версии: старый Крайс не может войти; при сверке видно, у кого какая версия
+{
+  const E = new Core({ dataDir: `${dir}/e`, port: 47206, mdns: false, quietMs: 0, modelVersion: MODEL_VERSION - 1, appVersion: '0.2.9' })
+  await E.setup('Старый', 'пароль-5'); await wait(300)
+  const code = await A2.createInvite(bid, 'normal')
+  const r = await E.join(code, '127.0.0.1:47201')
+  ok(r.reason === 'oldVersion', 'старая версия Крайса не входит на доску — просит обновиться')
+  ok(!(A2 as any).state(bid).members[E.peerId], 'старая версия не стала участником')
+  await E.stop()
+  await A2.syncPeer(B2.peerId, bid).catch(() => {})
+  ok(A2.peerVer.get(B2.peerId)?.model === MODEL_VERSION, 'Алексей знает версию Маши после сверки')
+  ;(B2 as any).opts.modelVersion = MODEL_VERSION - 1
+  await B2.syncPeer(A2.peerId, bid).catch(() => {}); await wait(200)
+  const mb = (A2.snapshot().boards.find((b: any) => b.id === bid) as any).members.find((m: any) => m.peer === B2.peerId)
+  ok(mb.ver?.model === MODEL_VERSION - 1, 'у участника со старой версией в списке видна его версия')
+  ok(A2.diagnostics().log.some((l: any) => /другая версия/.test(l.msg)), 'в журнале связи записано, что версии разные')
+  ;(B2 as any).opts.modelVersion = undefined
+  await B2.syncPeer(A2.peerId, bid).catch(() => {}); await wait(200)
+  ok(A2.peerVer.get(B2.peerId)?.model === MODEL_VERSION, 'после обновления предупреждение уходит')
+}
+// резервная копия доски: из файла доска собирается заново
+{
+  ok(!A2.exportBoard(bid, 'нет').ok, 'без одобренного запроса копию не выгрузить')
+  await B2.act(bid, 'export.request', { scope: { backup: true } })
+  const eb = (B2 as any).state(bid).exports.find((e: any) => e.by === B2.peerId && e.scope?.backup)
+  ok(eb?.state === 'pending' && !B2.exportBoard(bid, eb.id).ok, 'обычные права: копия ждёт одобрения')
+  await A2.act(bid, 'export.request', { scope: { backup: true } })
+  const ea = (A2 as any).state(bid).exports.find((e: any) => e.by === A2.peerId && e.scope?.backup)
+  const x: any = A2.exportBoard(bid, ea.id)
+  ok(x.ok && /Согласовать смету/.test(x.csv), 'полные права: копия и таблица задач выгружаются сразу')
+  const back = JSON.parse(x.json)
+  const st = deriveState(back.ops), orig = (A2 as any).state(bid)
+  ok(back.format === 'kreis-board-backup' && st && Object.keys(st.tasks).length === Object.keys(orig.tasks).length && st.name === orig.name, 'из копии доска собирается заново: те же задачи')
+  ok(back.ops.every((o: any) => typeof o.sig === 'string'), 'в копии правки с подписями')
 }
 await A2.stop(); await B2.stop(); await C2.stop()
 console.log(process.exitCode ? 'ЕСТЬ ОШИБКИ' : 'ВСЁ ПРОШЛО')

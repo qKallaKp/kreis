@@ -261,9 +261,9 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
 function ExportStatus() {
   const { board: b, act } = useApp()
   const me = (window as any).__me
-  const mine = b.exports.filter((e) => e.by === me && e.state !== 'pending' && e.decidedBy !== me && (e.decidedTs || 0) > Date.now() - 7 * DAY)
+  const mine = b.exports.filter((e) => !e.scope?.backup && e.by === me && e.state !== 'pending' && e.decidedBy !== me && (e.decidedTs || 0) > Date.now() - 7 * DAY)
   const [hidden, setHidden] = useState<string[]>([])
-  const pending = b.exports.filter((e) => e.by === me && e.state === 'pending')
+  const pending = b.exports.filter((e) => !e.scope?.backup && e.by === me && e.state === 'pending')
   return <>
     {pending.map((e) => <div key={e.id} className="exp-note"><span className="t-body">{tx("Запрос на выгрузку отчёта ждёт одобрения у")} {activeMembers(b).filter((m) => m.rights === 'full').map((m) => m.name).join(tx(" или "))}.</span></div>)}
     {mine.filter((e) => !hidden.includes(e.id)).map((e) => <div key={e.id} className={`exp-note ${e.state === 'no' ? 'no' : 'ok'}`}>
@@ -279,8 +279,8 @@ export function ExportApprovals() {
   if (b.myRights !== 'full') return null
   const e = b.exports.find((x) => x.state === 'pending'); if (!e) return null
   const m = member(b, e.by)
-  const what = e.scope?.sprints ? tx("Спринты {0} · PDF", e.scope.sprints.map((id: string) => b.sprints.find((s) => s.id === id)?.num).sort().join(tx(" и "))) : tx("Последние {0} недель · PDF", e.scope?.weeks)
-  return <Dialog title={tx("{0} хочет выгрузить отчёт", m?.name)} onClose={() => {}} actions={<><Button style={{ flex: 1 }} onClick={() => act('export.decide', { id: e.id, ok: true }, null, tx("Выгрузка разрешена"))}>{tx("Разрешить")}</Button><Button type="Secondary" style={{ flex: 1 }} onClick={() => act('export.decide', { id: e.id, ok: false }, null, tx("Запрос отклонён"))}>{tx("Отклонить")}</Button></>}>
+  const what = e.scope?.backup ? tx("Резервная копия доски · все задачи и история") : e.scope?.sprints ? tx("Спринты {0} · PDF", e.scope.sprints.map((id: string) => b.sprints.find((s) => s.id === id)?.num).sort().join(tx(" и "))) : tx("Последние {0} недель · PDF", e.scope?.weeks)
+  return <Dialog title={e.scope?.backup ? tx("{0} хочет сохранить копию доски", m?.name) : tx("{0} хочет выгрузить отчёт", m?.name)} onClose={() => {}} actions={<><Button style={{ flex: 1 }} onClick={() => act('export.decide', { id: e.id, ok: true }, null, tx("Выгрузка разрешена"))}>{tx("Разрешить")}</Button><Button type="Secondary" style={{ flex: 1 }} onClick={() => act('export.decide', { id: e.id, ok: false }, null, tx("Запрос отклонён"))}>{tx("Отклонить")}</Button></>}>
     <div className="onb-row" style={{ gap: 12 }}><Avatar m={m} size={32} /><div className="onb-col" style={{ gap: 0 }}><b className="t-task">{what}</b><span className="t-body-s c-secondary">{e.scope?.inc?.comments ? tx("с комментариями · ") : ''}{tx("запрос")} {ago(e.ts)}</span></div></div>
     <p className="txt">{tx("Хватает одного «Разрешить». Решение попадёт в журнал доски,")} {m?.name} {tx("узнает о нём, когда ваш компьютер с ним сверится.")}</p>
   </Dialog>

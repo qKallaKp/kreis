@@ -4,7 +4,7 @@ import { UpdateSettings } from './Update'
 import React, { useState } from 'react'
 import { Button, Input, ChoiceCard, Toggle, Dialog, LabelRow, Popover, Radio, Tag, tagVar, Segment } from '../ds/ds'
 import { useApp } from '../App'
-import { type Board, k, activeMembers, estVal, plural, tasksWord, addDays, today, activeSprint, draftSprint } from '../lib'
+import { type Board, k, activeMembers, nameOf, estVal, plural, tasksWord, addDays, today, activeSprint, draftSprint } from '../lib'
 
 const COLOR_RU: Record<string, string> = { Blue: tx("синяя"), Amber: tx("янтарная"), Violet: tx("фиолетовая"), Green: tx("зелёная"), Teal: tx("бирюзовая"), Pink: tx("розовая"), Orange: tx("оранжевая"), Brown: tx("коричневая") }
 
@@ -75,6 +75,7 @@ export function ParamsView() {
           </div>
         </div>
       </div>
+      <BackupBlock />
     </div></div>
     {pop?.k === 'len' && <Popover anchor={pop.rect} onClose={() => setPop(null)} width={440} pad>
       <div className="pop-foot" style={{ padding: '6px 10px' }}>{tx("Длина по умолчанию для новых спринтов. Даты конкретного спринта можно поменять в бэклоге.")}</div>
@@ -132,6 +133,45 @@ function DeleteColumn({ b, id, onClose }: { b: Board; id: string; onClose: () =>
     <div className="onb-col" style={{ gap: 10 }}>{others.map((o) => <Radio key={o.id} on={to === o.id} onChange={() => setTo(o.id)} label={<span className="t-body">{tx("В «")}{o.title}»</span>} />)}</div>
     <span className="t-body-s c-secondary">{tx("Изменение уйдёт всем участникам. У коллег не в сети колонка исчезнет, когда они сверятся, — задачи переедут туда же.")}</span>
   </Dialog>
+}
+
+// E22 · резервная копия доски. Порядок как у отчёта: полные права — сразу, обычные — после одобрения.
+function BackupBlock() {
+  const { board: b, act, say } = useApp()
+  const me = (window as any).__me
+  const full = b.myRights === 'full'
+  const [busy, setBusy] = useState(false)
+  const mine = b.exports.filter((e) => e.by === me && e.scope?.backup)
+  const pending = mine.find((e) => e.state === 'pending')
+  const approved = !full && mine.filter((e) => e.state === 'ok' && (e.decidedTs || 0) > Date.now() - 7 * 86400000).pop()
+  const refused = !full && !pending && !approved && mine.filter((e) => e.state === 'no').pop()
+  const fulls = activeMembers(b).filter((m) => m.rights === 'full').map((m) => m.name)
+  const save = async (id: string) => {
+    const r = await k.saveBackup(b.id, id)
+    if (r?.ok) say(tx("Копия сохранена: {0}. Рядом — таблица задач для Excel", tasksWord(r.tasks)))
+    else if (!r?.canceled) say(tx("Не удалось сохранить копию: {0}", r?.error || ''))
+  }
+  const run = async () => {
+    setBusy(true)
+    try {
+      const id = crypto.randomUUID()
+      await act('export.request', { id, scope: { backup: true } }, null)
+      if (full) await save(id)
+    } finally { setBusy(false) }
+  }
+  return <div className="box backup-box">
+    <div className="onb-col" style={{ gap: 4 }}>
+      <b className="t-task">{tx("Резервная копия доски")}</b>
+      <span className="t-body-s c-secondary">{tx("Два файла: полная история доски (.kreis.json) — из неё доску можно собрать заново, и таблица задач (.csv) — открывается в Excel.")}</span>
+      <span className="t-body-s c-secondary">{tx("Файл не зашифрован: храните его как обычный рабочий документ. Выгрузка попадёт в журнал доски.")}</span>
+    </div>
+    {pending ? <div className="exp-note"><span className="t-body">{tx("Запрос на копию ждёт одобрения у {0}", fulls.join(tx(" или ")))}</span></div>
+      : approved ? <div className="exp-note ok"><span className="t-body">{tx("{0} разрешил(а) сохранить копию.", nameOf(b, approved.decidedBy))}</span><span className="grow" /><Button onClick={() => save(approved.id)}>{tx("Сохранить копию")}</Button></div>
+      : <div className="onb-row" style={{ gap: 12 }}>
+        <Button type={full ? 'Primary' : 'Secondary'} onClick={run} disabled={busy}>{full ? tx("Сохранить копию доски") : tx("Запросить копию")}</Button>
+        <span className="t-body-s c-secondary">{refused ? tx("{0} отклонил(а) прошлый запрос.", nameOf(b, refused.decidedBy)) : full ? tx("Сохраняется сразу.") : tx("У вас обычные права: копию одобряет {0}.", fulls.join(tx(" или ")))}</span>
+      </div>}
+  </div>
 }
 
 // личные настройки: живут только на этом компьютере и коллегам не уходят

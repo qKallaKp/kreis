@@ -1,7 +1,7 @@
 // Сквозные тесты: два (и три) настоящих Крайса на одной машине, через интерфейс.
 // Локально: xvfb-run -a node e2e/run.mjs   ·   в GitHub Actions — на Windows после сборки.
 import { _electron as electron } from 'playwright'
-import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync, readFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -16,11 +16,12 @@ let failed = 0, n = 0
 const ok = (c, m) => { n++; if (c) console.log('ok  ', m); else { failed++; console.error('FAIL', m) } }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function launch(name) {
+async function launch(name, extra = {}) {
+  mkdirSync(join(base, name + '-saves'), { recursive: true })
   const app = await electron.launch({
     executablePath: exe,
     args: [root, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, KREIS_USERDATA: join(base, name), KREIS_LANG: 'ru', KREIS_E2E: '1' },
+    env: { ...process.env, KREIS_USERDATA: join(base, name), KREIS_LANG: 'ru', KREIS_E2E: '1', KREIS_SAVE_DIR: join(base, name + '-saves'), ...extra },
     timeout: 60000,
   })
   const page = await app.firstWindow()
@@ -188,8 +189,66 @@ try {
   })
   ok(true, 'C-01: Коля вошёл по новому коду')
 
-  // ---------- S4: частичная доставка ----------
+  // ---------- резервная копия: полные права — сразу ----------
+  const saved = (name) => { const d = join(base, name + '-saves'); return existsSync(d) ? readdirSync(d) : [] }
+  await step(A, 'копия доски', async () => {
+    await text(A.page, 'Параметры').first().click()
+    await btn(A.page, 'Сохранить копию доски').click()
+    await text(A.page, 'Копия сохранена').waitFor({ timeout: 20000 })
+  })
+  {
+    const f = saved('alexey'), j = f.find((x) => x.endsWith('.kreis.json')), c = f.find((x) => x.endsWith('.csv'))
+    const back = j ? JSON.parse(readFileSync(join(base, 'alexey-saves', j), 'utf8')) : null
+    const csv = c ? readFileSync(join(base, 'alexey-saves', c), 'utf8') : ''
+    ok(back?.format === 'kreis-board-backup' && back.ops.length > 5 && csv.includes('Согласовать смету') && csv.includes('Задача от Маши'), 'B1: копия доски — история правок и таблица задач с задачами всех участников')
+  }
+  await shot(A, '11-backup')
+  // ---------- резервная копия: обычные права — после одобрения ----------
+  await step(B2, 'запрос копии', async () => {
+    await text(B2.page, 'Параметры').first().click()
+    await btn(B2.page, 'Запросить копию').click()
+    await text(B2.page, 'ждёт одобрения').waitFor({ timeout: 15000 })
+  })
+  await step(A, 'одобрить копию', async () => { await text(A.page, 'хочет сохранить копию доски').waitFor({ timeout: 30000 }); await shot(A, '12-backup-approve'); await btn(A.page, 'Разрешить').click() })
+  await step(B2, 'сохранить после одобрения', async () => {
+    await btn(B2.page, 'Сохранить копию').waitFor({ timeout: 30000 }); await shot(B2, '13-backup-approved')
+    await btn(B2.page, 'Сохранить копию').click(); await text(B2.page, 'Копия сохранена').waitFor({ timeout: 20000 })
+  })
+  ok(saved('masha').some((x) => x.endsWith('.kreis.json')), 'B2: обычные права — копия после одобрения Алексея')
+
+  // ---------- версии: у Коли старая ----------
   await C.app.close().catch(() => {}); await wait(1500)
+  const Cold = await launch('kolya', { KREIS_MODEL: '2' })
+  await step(Cold, 'старый Коля', async () => {
+    await text(Cold.page, 'С возвращением').waitFor({ timeout: 30000 })
+    await Cold.page.locator('input[type=password]').fill('пароль-333'); await Cold.page.keyboard.press('Enter')
+    await text(Cold.page, 'Крайс новее').waitFor({ timeout: 60000 })
+  })
+  ok(true, 'V1: у Коли со старой версией — «у Алексея Крайс новее, обновитесь»')
+  await shot(Cold, '14-ver-newer')
+  await step(A, 'видит старую версию', async () => { await text(A.page, 'Доска').first().click().catch(() => {}); await text(A.page, 'старая версия Крайса').waitFor({ timeout: 30000 }) })
+  ok(true, 'V2: у Алексея — «у Коли старая версия Крайса»')
+  await shot(A, '15-ver-older')
+  await step(A, 'версия в участниках', async () => { await text(A.page, 'Участники').click(); await A.page.locator('.mtable-row', { hasText: 'Коля' }).getByText('· старая').waitFor({ timeout: 10000 }) })
+  ok(true, 'V3: в списке участников у Коли отмечена старая версия')
+  await shot(A, '16-ver-members')
+  await Cold.app.close().catch(() => {}); await wait(1500)
+  // ---------- версии: старый Крайс не входит ----------
+  {
+    const O = await launch('old', { KREIS_MODEL: '2' })
+    await onboard(O, 'Старый', 'пароль-444')
+    const oc = await newCode()
+    await step(O, 'вход старой версией', async () => {
+      await text(O.page, 'Войти по приглашению').click()
+      await O.page.locator('input').first().fill(oc); await btn(O.page, 'Подключиться').click()
+      await text(O.page, 'Нужна новая версия Крайса').waitFor({ timeout: 60000 })
+    })
+    ok(true, 'V4: старая версия не входит на доску — «Нужна новая версия Крайса»')
+    await shot(O, '17-ver-join')
+    await O.app.close().catch(() => {})
+  }
+
+  // ---------- S4: частичная доставка ----------
   await step(A, 'частичная доставка', async () => {
     await text(A.page, 'Доска').first().click().catch(() => {})
     await btn(A.page, '+ Задача').click()

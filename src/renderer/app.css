@@ -153,3 +153,6 @@
 .upd-offer { position: fixed; right: 16px; top: 52px; width: 380px; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; z-index: 40; box-shadow: inset 0 0 0 1px var(--line-strong), inset 0 3px 0 var(--accent) }
 .upd-bar { height: 6px; background: var(--line-grid); position: relative } .upd-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .3s }
 .upd-set { display: flex; align-items: center; gap: 16px; flex: 1 1 100%; padding-top: 16px; box-shadow: inset 0 1px 0 var(--line-grid) } .upd-set > .onb-col { flex: 1 }
+
+.backup-box { display: flex; flex-direction: column; gap: 16px; padding: 20px }
+.ver-banner { display: flex; align-items: center; gap: 12px; padding: 10px 24px 10px 28px; background: var(--bg-surface); box-shadow: inset 0 -1px 0 var(--line-grid), inset 4px 0 0 var(--warning); flex: none }

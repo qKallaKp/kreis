@@ -10,6 +10,7 @@ export function MembersView() {
   const [menu, setMenu] = useState<null | { peer: string; rect: DOMRect }>(null)
   const [kick, setKick] = useState<string | null>(null), [lastFull, setLastFull] = useState(false)
   const [addr, setAddr] = useState<DOMRect | null>(null)
+  const mineVer = b.members.find((m) => m.me)?.ver?.model
   const list = activeMembers(b).sort((a, c) => (a.me ? -1 : c.me ? 1 : a.ts - c.ts))
   const fulls = list.filter((m) => m.rights === 'full')
   const full = b.myRights === 'full'
@@ -26,7 +27,7 @@ export function MembersView() {
       <div className="onb-col" style={{ gap: 0 }}>
         <div className="mtable-head"><span className="lbl">{tx("Имя")}</span><span className="lbl">{tx("Права")}</span><span className="lbl">{tx("Контур")}</span><span className="lbl">{tx("Последний раз на связи")}</span><span className="lbl">{tx("Синхронизация")}</span><span /></div>
         {list.map((m) => <div key={m.peer} className={`mtable-row box ${menu?.peer === m.peer ? 'sel' : ''}`}>
-          <span className="onb-row" style={{ gap: 12 }}><Avatar m={m} size={24} /><span className="t-task">{m.name}{m.me ? tx(" (вы)") : ''}</span></span>
+          <span className="onb-row" style={{ gap: 12 }}><Avatar m={m} size={24} /><span className="onb-col" style={{ gap: 0 }}><span className="t-task">{m.name}{m.me ? tx(" (вы)") : ''}</span>{m.ver && <span className={`t-body-s ${mineVer && m.ver.model !== mineVer ? 'c-warning' : 'c-secondary'}`}>{tx("Крайс {0}", m.ver.app || '?')}{mineVer && m.ver.model < mineVer ? tx(" · старая") : mineVer && m.ver.model > mineVer ? tx(" · новее вашей") : ''}</span>}</span></span>
           <span className="t-body">{m.rights === 'full' ? tx("Полные") : tx("Обычные")}</span>
           <span><span className="contour">{tx("Закрытый")}</span></span>
           <span className="t-body">{m.me ? tx("В сети · сейчас") : m.online ? tx("В сети · сверено {0}", ago(m.lastSync)) : m.lastSync ? tx("Последний раз {0}", when(m.lastSync)) : tx("Ещё не выходил на связь")}</span>

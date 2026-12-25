@@ -17,7 +17,7 @@ import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { networkInterfaces, hostname } from 'node:os'
 import { createSocket } from 'node:dgram'
-import { type Op, type OpType, type VV, type BoardState, deriveState, vvOf, mergeVV, covers, deliveryOf, opOrder, prefixOf } from './model.js'
+import { type Op, type OpType, type VV, type BoardState, MODEL_VERSION, deriveState, vvOf, mergeVV, covers, deliveryOf, opOrder, prefixOf } from './model.js'
 import { Vault, randomCode, normCode } from './vault.js'
 
 const SYNC = '/kreis/sync/2.0.0'
@@ -27,7 +27,8 @@ const enc = new TextEncoder(), dec = new TextDecoder()
 const UI_OPS: OpType[] = ['board.set', 'column.add', 'column.rename', 'column.move', 'column.delete', 'label.add', 'label.set', 'label.delete', 'member.rights', 'member.remove', 'invite.decline',
   'task.create', 'task.set', 'task.comment', 'conflict.ack', 'sprint.create', 'sprint.set', 'sprint.start', 'sprint.finish', 'export.request', 'export.decide']
 
-export interface CoreOptions { dataDir: string; port?: number; mdns?: boolean; appVersion?: string; quietMs?: number }
+export interface CoreOptions { dataDir: string; port?: number; mdns?: boolean; appVersion?: string; quietMs?: number; modelVersion?: number }
+export type PeerVer = { app: string; model: number; ts: number }
 interface BoardRec { ops: Map<string, Op>; vv: VV; known: Record<string, VV>; addrs: Record<string, string[]>; lastSync: Record<string, number>; seenAt: number; cache?: { n: number; st: BoardState | null }; broken?: boolean }
 export interface JoinRequest { id: string; board: string; boardName: string; peer: string; name: string; host: string; code: string; rights: string; ts: number }
 
@@ -79,6 +80,15 @@ export class Core extends EventEmitter {
   discovered = new Map<string, { addrs: string[]; ts: number }>()
   joinRequests = new Map<string, JoinRequest & { resolve: (ok: boolean) => void }>()
   private joinTries = new Map<string, number[]>()
+  // какая версия Крайса у собеседника — по последней сверке (старые версии её не присылают)
+  peerVer = new Map<string, PeerVer>()
+  get model() { return this.opts.modelVersion ?? MODEL_VERSION }
+  private ver() { return { app: this.opts.appVersion || 'dev', model: this.model } }
+  private noteVer(peer: string, v: any) {
+    const pv: PeerVer = { app: typeof v?.app === 'string' ? v.app.slice(0, 20) : '', model: Number.isFinite(v?.model) ? v.model : 1, ts: Date.now() }
+    const old = this.peerVer.get(peer); this.peerVer.set(peer, pv)
+    if (!old || old.model !== pv.model) { if (pv.model !== this.model) this.note('warn', `у ${this.label(peer)} другая версия Крайса: ${pv.app || 'старая'} (правила ${pv.model}, у нас ${this.model})`); this.emit('change') }
+  }
   closedBoards: { id: string; name: string; reason: string }[] = []
   private timers: any[] = []
   private lastNote = new Map<string, number>()
@@ -250,7 +260,7 @@ export class Core extends EventEmitter {
       if (!st) return rec.broken ? { id, broken: true, name: 'Доска', tasks: [], members: [], columns: [], labels: [], sprints: [] } : null
       const all = [...rec.ops.values()]
       const others = Object.values(st.members).filter((m) => !m.removed && m.peer !== this.peerId)
-      const members = Object.values(st.members).map((m) => ({ ...m, me: m.peer === this.peerId, online: m.peer === this.peerId || this.online(m.peer), lastSync: rec.lastSync[m.peer] || null,
+      const members = Object.values(st.members).map((m) => ({ ...m, me: m.peer === this.peerId, online: m.peer === this.peerId || this.online(m.peer), lastSync: rec.lastSync[m.peer] || null, ver: m.peer === this.peerId ? { ...this.ver(), ts: Date.now() } : this.peerVer.get(m.peer) || null,
         missing: m.peer === this.peerId ? 0 : all.filter((o) => !covers(rec.known[m.peer], o)).length }))
       const tasks = Object.values(st.tasks).map((t) => ({ ...t, delivery: deliveryOf(t, st, rec.ops, this.peerId, rec.known) }))
       const mine = all.filter((o) => o.author === this.peerId)
@@ -264,6 +274,29 @@ export class Core extends EventEmitter {
       }
     }).filter(Boolean)
     return { me: { peer: this.peerId, name: this.name, host: hostname(), port: this.listenPort }, boards, joinRequests: [...this.joinRequests.values()].map(({ resolve, ...r }) => r), closed: this.closedBoards }
+  }
+
+  // Резервная копия: вся подписанная история доски (из неё доску можно собрать заново) + таблица задач для Excel.
+  // Как и отчёт: с полными правами сразу (запрос сам себя одобряет и пишется в журнал), с обычными — после одобрения.
+  exportBoard(boardId: string, exportId: string) {
+    const rec = this.boards.get(boardId); const st = this.state(boardId); if (!rec || !st) return { ok: false, error: 'нет такой доски' }
+    const e = st.exports.find((x) => x.id === exportId)
+    if (!e || e.by !== this.peerId || e.state !== 'ok' || !e.scope?.backup) return { ok: false, error: 'выгрузка не одобрена' }
+    const ops = [...rec.ops.values()].sort(opOrder).map(({ seen, ...o }: any) => o)
+    const backup = { format: 'kreis-board-backup', formatVersion: 1, model: this.model, app: this.opts.appVersion || 'dev', exportedAt: new Date().toISOString(),
+      exportedBy: st.members[this.peerId]?.name || this.name, board: { id: st.id, name: st.name, prefix: st.prefix }, members: Object.fromEntries(Object.values(st.members).map((m) => [m.peer, { name: m.name, pub: (m as any).pub }])), ops }
+    const col = (id: string) => st.columns.find((c) => c.id === id)?.name || ''
+    const who = (p: string | null) => (p && st.members[p]?.name) || ''
+    const sprint = (id: string | null) => { const x = id && st.sprintList.find((s) => s.id === id); return x ? String(x.num) : '' }
+    const day = (t: number | null) => (t ? new Date(t).toISOString().slice(0, 10) : '')
+    const est = (e: any) => (e ? `${e.value ?? ''} ${e.unit ?? ''}`.trim() : '')
+    const q = (v: any) => { const x = String(v ?? ''); return /[";\n\r]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x }
+    const where = (t: any) => t.where === 'board' ? col(t.column) : t.where === 'backlog' ? 'Бэклог' : t.where === 'done' ? 'Готово' : t.where === 'archive' ? 'Архив' : t.where
+    const head = ['Номер', 'Название', 'Где', 'Исполнитель', 'Оценка', 'Спринт', 'Метки', 'Срок', 'Создана', 'Готова', 'Автор', 'Описание']
+    const rows = Object.values(st.tasks).sort((a, b) => a.ts - b.ts).map((t) => [t.num, t.title, where(t), who(t.assignee), est(t.estimate), sprint(t.sprint),
+      t.labels.map((l) => st.labels[l]?.name || l).join(', '), t.due || '', day(t.ts), day(t.doneTs), who(t.author), t.description])
+    const csv = '\ufeff' + [head, ...rows].map((r) => r.map(q).join(';')).join('\r\n')
+    return { ok: true, name: st.name, json: JSON.stringify(backup, null, 1), csv, tasks: rows.length, ops: ops.length }
   }
 
   journal(boardId: string, since = 0) {
@@ -327,7 +360,7 @@ export class Core extends EventEmitter {
         step({ stage: 'connected', who: t.label })
         const lp = lpStream(stream, { maxDataLength: 64 * 1024 * 1024 })
         // шаг 1: только отпечаток кода — сам код получит лишь тот, у кого такое приглашение действительно есть
-        await lp.write(enc.encode(JSON.stringify({ hash, name: this.name, host: hostname(), addrs: this.myAddrs() })))
+        await lp.write(enc.encode(JSON.stringify({ hash, name: this.name, host: hostname(), addrs: this.myAddrs(), ver: this.ver() })))
         let res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15000) })).subarray()))
         if (res.needCode) { await lp.write(enc.encode(JSON.stringify({ code: normCode(code) }))); res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15000) })).subarray())) }
         if (res.pending) { step({ stage: 'waiting', who: res.who, board: res.boardName }); res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15 * 60_000) })).subarray())) }
@@ -336,6 +369,7 @@ export class Core extends EventEmitter {
           tried.push({ addr: t.label, result: res.reason })
           if (res.reason === 'declined') { step({ stage: 'declined', who: res.who }); return { ok: false, reason: 'declined', who: res.who } }
           if (res.reason === 'expired' || res.reason === 'used') { step({ stage: 'failed', reason: 'badCode' }); return { ok: false, reason: 'badCode' } }
+          if (res.reason === 'oldVersion') { step({ stage: 'failed', reason: 'oldVersion', need: res.need }); return { ok: false, reason: 'oldVersion', need: res.need } }
           if (res.reason === 'slow' || res.reason === 'busy') { step({ stage: 'failed', reason: 'slow' }); return { ok: false, reason: 'slow' } }
           continue
         }
@@ -344,6 +378,7 @@ export class Core extends EventEmitter {
         for (const [p, v] of Object.entries(res.known || {})) rec.known[p] = mergeVV(rec.known[p] || {}, v as VV)
         rec.known[this.peerId] = rec.vv; rec.seenAt = Date.now()
         this.mergeAddrs(res.board, res.addrs); this.saveMeta(res.board)
+        if (typeof res.peer === 'string') this.noteVer(res.peer, res.ver)
         this.note('info', `вошёл на доску «${res.boardName}» через ${t.label}`)
         step({ stage: 'done', board: res.board })
         this.tick().catch(() => {})
@@ -385,6 +420,9 @@ export class Core extends EventEmitter {
     if (tries.length > 5) return end({ ok: false, reason: 'slow' })
     const waiting = [...this.joinRequests.values()]
     if (waiting.some((r) => r.peer === remote) || waiting.length >= 3) return end({ ok: false, reason: 'busy' })
+    // старая версия прочитала бы доску по старым правилам и молча разошлась с остальными — сначала обновиться
+    const jm = Number.isFinite(req.ver?.model) ? req.ver.model : 1
+    if (jm < this.model) return end({ ok: false, reason: 'oldVersion', need: this.opts.appVersion || '' })
     let boardId = '', inv: any = null
     for (const id of this.boards.keys()) { const st = this.state(id); const i = st?.invites.find((x) => x.hash === req.hash); if (i && st?.members[this.peerId] && !st.members[this.peerId].removed) { boardId = id; inv = i; break } }
     if (!inv) return end({ ok: false, reason: 'nocode' })
@@ -414,7 +452,8 @@ export class Core extends EventEmitter {
     const rec = this.boards.get(boardId)!
     this.mergeAddrs(boardId, { [remote]: req.addrs || [] })
     rec.lastSync[remote] = Date.now(); rec.known[remote] = mergeVV(rec.known[remote] || {}, rec.vv); this.saveMeta(boardId)
-    await end({ ok: true, board: boardId, boardName: st.name, ops: [...rec.ops.values()], known: rec.known, addrs: this.addrBook(boardId) })
+    this.peerVer.set(remote, { app: typeof req.ver?.app === 'string' ? req.ver.app.slice(0, 20) : '', model: jm, ts: Date.now() })
+    await end({ ok: true, board: boardId, boardName: st.name, ops: [...rec.ops.values()], known: rec.known, addrs: this.addrBook(boardId), peer: this.peerId, ver: this.ver() })
   }
 
   // ---------- синхронизация ----------
@@ -423,7 +462,7 @@ export class Core extends EventEmitter {
     const msg = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15000) })).subarray()))
     const remote = conn.remotePeer.toString()
     const rec0 = this.boards.get(msg.board)
-    const end = async (o: any) => { await lp.write(enc.encode(JSON.stringify(o))); await stream.close().catch(() => {}) }
+    const end = async (o: any) => { await lp.write(enc.encode(JSON.stringify({ ...o, ver: this.ver() }))); await stream.close().catch(() => {}) }
     if (!rec0) return end({ ok: false, error: 'нет такой доски' })
     // права собеседника решаем только по правкам с верной подписью: иначе чужой подделал бы «меня добавили» и получил доску
     const incoming: Op[] = []
@@ -435,6 +474,7 @@ export class Core extends EventEmitter {
     }
     if (!st.members[remote]) return end({ ok: false, error: 'не участник' })
     if (st.members[remote].removed) { await this.ingest(msg.board, incoming.filter((o: Op) => o.type === 'member.remove')); const rm = [...rec0.ops.values()].filter((o) => o.type === 'board.create' || o.type === 'member.add' || o.type === 'member.remove'); return end({ ok: false, removed: true, ops: rm }) }
+    this.noteVer(remote, msg.ver)
     const fresh = await this.ingest(msg.board, incoming)
     const rec = this.boards.get(msg.board)!
     this.absorbKnown(msg.board, remote, msg.vv, msg.known)
@@ -479,9 +519,10 @@ export class Core extends EventEmitter {
         const lp = lpStream(stream, { maxDataLength: 64 * 1024 * 1024 })
         const theirs = rec.known[peer] || {}
         const ops = [...rec.ops.values()].filter((o) => !covers(theirs, o))
-        await lp.write(enc.encode(JSON.stringify({ board: boardId, vv: rec.vv, known: rec.known, ops, addrs: this.addrBook(boardId) })))
+        await lp.write(enc.encode(JSON.stringify({ board: boardId, vv: rec.vv, known: rec.known, ops, addrs: this.addrBook(boardId), ver: this.ver() })))
         const res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(20000) })).subarray()))
         await stream.close().catch(() => {})
+        if (res.ok) this.noteVer(peer, res.ver)
         if (!res.ok) {
           if (res.removed) { await this.ingest(boardId, res.ops || []); continue }
           this.note('warn', `${this.label(peer)} отказал в синхронизации: ${res.error}`); continue

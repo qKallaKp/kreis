@@ -16,6 +16,10 @@ export type OpType =
 
 export interface Op { id: string; board: string; author: string; seq: number; ts: number; type: OpType; data: any; seen?: VV; sig: string }
 
+// Версия правил чтения истории доски. Повышаем, когда меняется смысл правок (как в BUG-4/5):
+// разные версии у участников показывают одну и ту же доску по-разному.
+export const MODEL_VERSION = 3
+
 export type Unit = 'sp' | 'h'
 export type Rights = 'full' | 'normal'
 export type Where = 'board' | 'backlog' | 'archive' | 'done'

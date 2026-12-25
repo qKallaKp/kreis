@@ -64,7 +64,7 @@ const M = (ru: string, en: string) => (settings.lang === 'en' ? en : ru)
 async function boot() {
   loadSettings()
   scheduleChecks()
-  core = new Core({ dataDir: join(app.getPath('userData'), 'kreis'), port: profile ? 0 : undefined, appVersion: app.getVersion() })
+  core = new Core({ dataDir: join(app.getPath('userData'), 'kreis'), port: profile ? 0 : undefined, appVersion: app.getVersion(), modelVersion: process.env.KREIS_MODEL ? Number(process.env.KREIS_MODEL) : undefined })
   core.on('change', changed)
   core.on('log', () => send('kreis:log'))
   core.on('joinStep', (s) => send('kreis:joinStep', s))
@@ -128,6 +128,16 @@ h('openLink', (url: string) => {
 h('saveText', async (name: string, content: string, ext = 'txt') => {
   const r = await dialog.showSaveDialog(win!, { defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
   if (r.canceled || !r.filePath) return null; writeFileSync(r.filePath, content, 'utf8'); return r.filePath
+})
+h('saveBackup', async (boardId: string, exportId: string) => {
+  const r: any = core.exportBoard(boardId, exportId); if (!r.ok) return r
+  const base = `${r.name} — ${M('копия', 'backup')} ${new Date().toISOString().slice(0, 10)}`.replace(/[\\/:*?"<>|«»]/g, '')
+  // в сквозных тестах окно «Сохранить» не открыть — пишем в папку теста
+  const d = process.env.KREIS_SAVE_DIR ? { canceled: false, filePath: join(process.env.KREIS_SAVE_DIR, base + '.kreis.json') } : await dialog.showSaveDialog(win!, { defaultPath: base + '.kreis.json', filters: [{ name: M('Копия доски Крайс', 'Kreis board backup'), extensions: ['json'] }] })
+  if (d.canceled || !d.filePath) return { ok: false, canceled: true }
+  const csvPath = d.filePath.replace(/(\.kreis)?\.json$/i, '') + '.csv'
+  writeFileSync(d.filePath, r.json, 'utf8'); writeFileSync(csvPath, r.csv, 'utf8')
+  return { ok: true, path: d.filePath, csv: csvPath, tasks: r.tasks, ops: r.ops }
 })
 h('savePdf', async (name: string, html: string) => {
   const r = await dialog.showSaveDialog(win!, { defaultPath: name, filters: [{ name: 'PDF', extensions: ['pdf'] }] })

@@ -4,7 +4,7 @@ import { getLang } from './i18n'
 export const k: any = (window as any).kreis
 
 export type Unit = 'sp' | 'h'
-export interface Member { peer: string; name: string; color: string; rights: 'full' | 'normal'; removed?: boolean; me: boolean; online: boolean; lastSync: number | null; missing: number; ts: number }
+export interface Member { peer: string; name: string; color: string; rights: 'full' | 'normal'; removed?: boolean; me: boolean; online: boolean; lastSync: number | null; missing: number; ts: number; ver?: { app: string; model: number; ts: number } | null }
 export interface Column { id: string; title: string }
 export interface Label { id: string; name: string; color: string; builtin?: boolean }
 export interface Task {
