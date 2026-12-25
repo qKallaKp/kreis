@@ -1,4 +1,5 @@
 // Компоненты дизайн-системы Крайса (React). Названия и варианты — как в Figma.
+import { tx } from '../i18n'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -12,7 +13,7 @@ export function IconCalendar() {
   return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--text-secondary)" strokeWidth="1.5"><path d="M2 3.5H14V14.5H2V3.5Z" /><path d="M2 7H14" /><path d="M5 1V5" /><path d="M11 1V5" /></svg>
 }
 export function Logo({ size = 56, online = true }: { size?: number; online?: boolean }) {
-  return <svg width={size} height={size} viewBox="0 0 56 56" fill="none"><rect width="56" height="56" fill="var(--accent)" /><text fill="white" fontFamily="Tektur" fontSize="30" fontWeight="700" letterSpacing="-0.02em" x="19" y="39">К</text>{online && <circle cx="44" cy="12" r="5" fill="var(--success)" strokeWidth="2" stroke="var(--accent)" />}</svg>
+  return <svg width={size} height={size} viewBox="0 0 56 56" fill="none"><rect width="56" height="56" fill="var(--accent)" /><text fill="white" fontFamily="Tektur" fontSize="30" fontWeight="700" letterSpacing="-0.02em" x="19" y="39">{tx("К")}</text>{online && <circle cx="44" cy="12" r="5" fill="var(--success)" strokeWidth="2" stroke="var(--accent)" />}</svg>
 }
 
 type BtnType = 'Primary' | 'Secondary' | 'Ghost' | 'Danger'
@@ -24,7 +25,7 @@ export const IconButton = ({ glyph, title, onClick, sm }: { glyph: string; title
 export function Tag({ color, label, onRemove }: { color: string; label: string; onRemove?: () => void }) {
   return <span className={`tag ${color === 'Blocked' ? 'blocked' : ''}`} style={{ '--c': tagVar(color) } as any}><i /><span>{label}</span>{onRemove && <button className="x" onClick={(e) => { e.stopPropagation(); onRemove() }}>×</button>}</span>
 }
-export const PRIO = ['Низкий', 'Обычный', 'Высокий', 'Критичный']
+export const PRIO = [tx("Низкий"), tx("Обычный"), tx("Высокий"), tx("Критичный")]
 export const Priority = ({ level, wide }: { level: number; wide?: boolean }) => <span className={`prio l${level}`} style={wide ? { flex: 1 } : undefined}><b>{PRIO[level]}</b><span className="scale"><i /><i /><i /></span></span>
 
 export interface MemberLike { peer: string; name: string; color: string }
@@ -38,7 +39,7 @@ export function Fence({ people, size = 16, max = 3 }: { people: MemberLike[]; si
 }
 
 export function Delivery({ state, people = [], mark, onClick }: { state: 'own' | 'part' | 'conflict'; people?: MemberLike[]; mark?: boolean; onClick?: (e: React.MouseEvent) => void }) {
-  const text = state === 'own' ? 'Только у тебя' : state === 'part' ? 'Не дошло до' : 'Конфликт версий'
+  const text = state === 'own' ? tx("Только у тебя") : state === 'part' ? tx("Не дошло до") : tx("Конфликт версий")
   const Tag = onClick ? 'button' : 'div'
   return <Tag className={`dlv ${state} ${mark ? 'mark' : ''}`} onClick={onClick ? (e: any) => { e.stopPropagation(); onClick(e) } : undefined}>
     <span className="ico" /><span className="txt">{text}</span>
@@ -76,7 +77,7 @@ export const MenuItem = ({ label, right, state, onClick, children, disabled }: {
   <button className={`mi ${state === 'Selected' ? 'on' : ''} ${state === 'Danger' ? 'danger' : ''}`} disabled={disabled} onClick={onClick}>{children}<span className="lbl">{label}</span>{right !== undefined && <span className="right">{right}</span>}</button>
 export const SpecCell = ({ k, v, alert }: { k: string; v: React.ReactNode; alert?: boolean }) => <div className={`spec ${alert ? 'alert' : ''}`}><span className="k">{k}</span><span className="v">{v}</span></div>
 export const ColumnHeader = ({ title, count }: { title: string; count: number }) => <div className="colhead"><span>{title}</span><span className="cnt">[{String(count).padStart(2, '0')}]</span></div>
-export const HistoryEntry = ({ m, action, time, local }: { m?: MemberLike; action: React.ReactNode; time: string; local?: boolean }) => <div className={`hist ${local ? 'local' : ''}`} title={local ? 'Эта правка пока только у тебя' : undefined}><Avatar m={m} /><span className="act">{action}</span><span className="tm">{local ? 'только у тебя · ' : ''}{time}</span></div>
+export const HistoryEntry = ({ m, action, time, local }: { m?: MemberLike; action: React.ReactNode; time: string; local?: boolean }) => <div className={`hist ${local ? 'local' : ''}`} title={local ? tx("Эта правка пока только у тебя") : undefined}><Avatar m={m} /><span className="act">{action}</span><span className="tm">{local ? tx("только у тебя · ") : ''}{time}</span></div>
 export const ChoiceCard = ({ title, note, on, onClick }: { title: string; note?: string; on: boolean; onClick: () => void }) => <button className={`choice ${on ? 'on' : ''}`} onClick={onClick}><span className={`check radio ${on ? 'on' : ''}`}><span className="dot" /></span><span className="t"><b>{title}</b>{note && <span>{note}</span>}</span></button>
 export const LabelRow = ({ color, name, count, onDelete, onClick }: { color: string; name: string; count: string; onDelete?: () => void; onClick?: () => void }) => <div className="lrow"><button onClick={onClick} disabled={!onClick}><Tag color={color} label={name} /></button><span className="grow" /><span className="cnt">{count}</span>{onDelete ? <button className="del" onClick={onDelete}>×</button> : <span className="del" />}</div>
 export const Tab = ({ label, on, onClick }: { label: string; on?: boolean; onClick?: () => void }) => <button className={`tab ${on ? 'on' : ''}`} onClick={onClick}>{label}</button>

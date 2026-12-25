@@ -17,6 +17,14 @@ import '@fontsource/tektur/latin-700.css'
 import './ds/tokens.css'
 import './ds/ds.css'
 import './app.css'
-import { App } from './App'
+import { setLang, type Lang } from './i18n'
 
-createRoot(document.getElementById('root')!).render(<App />)
+// язык читаем до загрузки экранов: подписи в них считаются при импорте
+const kreis = (window as any).kreis
+;(async () => {
+  let lang: Lang = 'ru'
+  try { const s = await kreis.settings(); if (s?.lang === 'en') lang = 'en' } catch {}
+  setLang(lang)
+  const { App } = await import('./App')
+  createRoot(document.getElementById('root')!).render(<App />)
+})()

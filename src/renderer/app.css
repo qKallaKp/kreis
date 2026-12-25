@@ -146,3 +146,4 @@
 /* пустые состояния — по центру свободного места экрана */
 .scroll-content > .content { min-height: 100% }
 .content > .empty { margin: auto }
+.local-set { display: flex; align-items: flex-end; gap: 32px; padding: 16px; flex-wrap: wrap } .local-set > .onb-col { flex: 1 1 240px }

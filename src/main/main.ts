@@ -2,7 +2,7 @@
 import { app, BrowserWindow, ipcMain, dialog, clipboard, shell, Tray, Menu, nativeImage, Notification, nativeTheme } from 'electron'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { Core } from '../core/core.js'
 
@@ -27,34 +27,47 @@ function changed() {
     const pending = snap.boards.reduce((s: number, b: any) => s + (b.pendingMine || 0), 0)
     if (inTray && lastPending > 0 && pending === 0) {
       const names = [...new Set(snap.boards.flatMap((b: any) => b.members.filter((m: any) => !m.me && m.online).map((m: any) => m.name)))]
-      new Notification({ title: 'Крайс', body: `Всё дошло${names.length ? ' до ' + names.join(', ') : ''}. Компьютер можно выключать.`, icon: icon('icon.png') }).show()
+      new Notification({ title: M('Крайс', 'Kreis'), body: M(`Всё дошло${names.length ? ' до ' + names.join(', ') : ''}. Компьютер можно выключать.`, `Everything delivered${names.length ? ' to ' + names.join(', ') : ''}. You can turn the computer off.`), icon: icon('icon.png') }).show()
     }
     lastPending = pending; updateTray(pending)
   }, 120)
 }
 const icon = (f: string) => nativeImage.createFromPath(join(here, 'assets', f))
-function updateTray(pending: number) { if (tray) { tray.setToolTip(pending ? `Крайс · ${pending} правок ждут коллег` : 'Крайс · всё доставлено'); tray.setImage(icon(pending ? 'tray.png' : 'tray-off.png')) } }
+function updateTray(pending: number) { if (tray) { tray.setToolTip(pending ? M(`Крайс · ${pending} правок ждут коллег`, `Kreis · ${pending} changes waiting for colleagues`) : M('Крайс · всё доставлено', 'Kreis · everything delivered')); tray.setImage(icon(pending ? 'tray.png' : 'tray-off.png')) } }
 
 function showWindow() { inTray = false; if (!win) return; win.show(); win.focus() }
-function makeTray() {
-  if (tray) return
-  tray = new Tray(icon('tray.png'))
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Открыть Крайс', click: showWindow }, { type: 'separator' }, { label: 'Выйти', click: () => { quitting = true; app.quit() } }]))
+function makeTray(rebuild = false) {
+  if (tray && !rebuild) return
+  if (!tray) tray = new Tray(icon('tray.png'))
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: M('Открыть Крайс', 'Open Kreis'), click: showWindow }, { type: 'separator' }, { label: M('Выйти', 'Quit'), click: () => { quitting = true; app.quit() } }]))
   tray.on('click', showWindow)
 }
 
+// личные настройки этого компьютера (тема, язык) — не уходят коллегам
+type Settings = { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en' }
+let settings: Settings = { theme: 'system', lang: 'ru' }
+const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+function loadSettings() {
+  settings.lang = app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'
+  try { if (existsSync(settingsFile())) settings = { ...settings, ...JSON.parse(readFileSync(settingsFile(), 'utf8')) } } catch {}
+  nativeTheme.themeSource = settings.theme
+}
+// строки главного процесса (трей, уведомления, системные окна)
+const M = (ru: string, en: string) => (settings.lang === 'en' ? en : ru)
+
 async function boot() {
+  loadSettings()
   core = new Core({ dataDir: join(app.getPath('userData'), 'kreis'), port: profile ? 0 : undefined, appVersion: app.getVersion() })
   core.on('change', changed)
   core.on('log', () => send('kreis:log'))
   core.on('joinStep', (s) => send('kreis:joinStep', s))
   core.on('joinRequest', () => {
-    if (!win?.isVisible() || inTray) { const r = [...core.joinRequests.values()].at(-1); const n = new Notification({ title: 'Крайс', body: `${r?.name} хочет войти на доску «${r?.boardName}»`, icon: icon('icon.png') }); n.on('click', showWindow); n.show() }
+    if (!win?.isVisible() || inTray) { const r = [...core.joinRequests.values()].at(-1); const n = new Notification({ title: M('Крайс', 'Kreis'), body: M(`${r?.name} хочет войти на доску «${r?.boardName}»`, `${r?.name} wants to join “${r?.boardName}”`), icon: icon('icon.png') }); n.on('click', showWindow); n.show() }
     win?.flashFrame(true)
   })
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 1024, minHeight: 640, frame: false, show: false,
-    title: profile ? `Крайс (профиль ${profile})` : 'Крайс', icon: icon('icon.png'),
+    title: profile ? M(`Крайс (профиль ${profile})`, `Kreis (profile ${profile})`) : M('Крайс', 'Kreis'), icon: icon('icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#e4e4e2',
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true },
   })
@@ -110,15 +123,15 @@ h('savePdf', async (name: string, html: string) => {
   w.destroy(); writeFileSync(r.filePath, pdf); return r.filePath
 })
 h('saveReport', async () => {
-  const r = await dialog.showSaveDialog(win!, { title: 'Сохранить отчёт о связи', defaultPath: `kreis-report-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] })
+  const r = await dialog.showSaveDialog(win!, { title: M('Сохранить отчёт о связи', 'Save connection report'), defaultPath: `kreis-report-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] })
   if (r.canceled || !r.filePath) return null; writeFileSync(r.filePath, JSON.stringify(core.diagnostics(), null, 2)); return r.filePath
 })
 h('fixFirewall', () => new Promise((resolve) => {
-  if (process.platform !== 'win32') return resolve({ ok: false, error: 'Только для Windows' })
+  if (process.platform !== 'win32') return resolve({ ok: false, error: M('Только для Windows', 'Windows only') })
   const exe = process.execPath.replace(/'/g, "''")
   const cmd = `netsh advfirewall firewall delete rule name="Kreis"; netsh advfirewall firewall add rule name="Kreis" dir=in action=allow program="${exe}" enable=yes profile=private,domain`
   const ps = `Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','${cmd.replace(/'/g, "''")}'`
-  execFile('powershell.exe', ['-NoProfile', '-Command', ps], (err) => { core.note(err ? 'warn' : 'info', err ? 'правило брандмауэра не добавлено: ' + err.message : 'правило брандмауэра добавлено'); resolve(err ? { ok: false, error: 'Нужны права администратора' } : { ok: true }) })
+  execFile('powershell.exe', ['-NoProfile', '-Command', ps], (err) => { core.note(err ? 'warn' : 'info', err ? 'правило брандмауэра не добавлено: ' + err.message : 'правило брандмауэра добавлено'); resolve(err ? { ok: false, error: M('Нужны права администратора', 'Administrator rights are required') } : { ok: true }) })
 }))
 h('netProfile', () => new Promise((resolve) => {
   if (process.platform !== 'win32') return resolve([])
@@ -129,19 +142,26 @@ h('netProfile', () => new Promise((resolve) => {
 }))
 h('openNetworkSettings', () => shell.openExternal('ms-settings:network-status'))
 h('theme', () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'))
+h('settings', () => settings)
+h('setSetting', (key: keyof Settings, value: any) => {
+  if (key === 'theme' && ['system', 'light', 'dark'].includes(value)) { settings.theme = value; nativeTheme.themeSource = value }
+  if (key === 'lang' && ['ru', 'en'].includes(value)) { settings.lang = value; if (tray) makeTray(true) }
+  try { writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)) } catch {}
+  return settings
+})
 h('setTheme', (t: 'system' | 'light' | 'dark') => { nativeTheme.themeSource = t; return nativeTheme.shouldUseDarkColors ? 'dark' : 'light' })
 h('win', (cmd: string) => {
   if (!win) return
   if (cmd === 'min') win.minimize()
   else if (cmd === 'max') win.isMaximized() ? win.unmaximize() : win.maximize()
   else if (cmd === 'close') win.close()
-  else if (cmd === 'tray') { makeTray(); inTray = true; win.hide(); new Notification({ title: 'Крайс работает в трее', body: 'Правки уйдут коллегам, как только они появятся в сети.', icon: icon('icon.png') }).show() }
+  else if (cmd === 'tray') { makeTray(); inTray = true; win.hide(); new Notification({ title: M('Крайс работает в трее', 'Kreis is running in the tray'), body: M('Правки уйдут коллегам, как только они появятся в сети.', 'Changes will reach your colleagues as soon as they are online.'), icon: icon('icon.png') }).show() }
   else if (cmd === 'quit') { quitting = true; app.quit() }
   return win.isMaximized()
 })
 
 app.on('second-instance', showWindow)
-app.whenReady().then(boot).catch((e) => { dialog.showErrorBox('Крайс не запустился', String(e?.stack || e)); app.quit() })
+app.whenReady().then(boot).catch((e) => { dialog.showErrorBox(M('Крайс не запустился', 'Kreis failed to start'), String(e?.stack || e)); app.quit() })
 app.on('before-quit', () => { quitting = true })
 app.on('will-quit', async (e) => { if (core?.started) { e.preventDefault(); await core.stop().catch(() => {}); core.started = false; app.exit(0) } })
 app.on('window-all-closed', () => { if (quitting) app.quit() })
