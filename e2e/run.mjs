@@ -33,6 +33,9 @@ const shot = async (who, tag) => { try { await who.page.screenshot({ path: join(
 const btn = (p, name) => p.getByRole('button', { name, exact: true }).first()
 const text = (p, t) => p.getByText(t, { exact: false }).first()
 const live = []
+// закрыть окно; если Electron не отвечает — завершить процесс, чтобы прогон не висел
+async function closeApp(x) { if (!x) return; const r = await Promise.race([x.app.close().then(() => 'ok', () => 'ok'), wait(15000).then(() => 'hang')]); if (r === 'hang') console.log('note', x.name, 'не закрылся за 15 с — завершаю процесс'); try { x.app.process().kill() } catch {} }
+setTimeout(() => { console.error('FAIL', 'прогон дольше 15 минут — что-то зависло'); for (const x of live) try { x.app.process().kill() } catch {}; process.exit(1) }, 15 * 60_000).unref()
 async function step(who, title, fn) {
   try { await fn() } catch (e) { failed++; console.error('FAIL', `${who.name}: ${title}:`, e.message.split('\n')[0]); for (const x of live) await shot(x, 'fail-' + title.replace(/[^\wА-Яа-я]+/g, '_')); throw e }
 }
@@ -129,7 +132,7 @@ try {
   ok(true, 'S1: правка Маши дошла до Алексея')
 
   // ---------- S2–S3: офлайн → «Только у тебя» → доставка ----------
-  await B.app.close().catch(() => {}); await wait(1500)
+  await closeApp(B); await wait(1500)
   await step(A, 'офлайн-правка', async () => {
     await btn(A.page, '+ Задача').click()
     const f = A.page.getByPlaceholder('Название задачи'); await f.fill('Пока Маши нет'); await f.press('Enter'); await f.press('Escape')
@@ -217,7 +220,7 @@ try {
   ok(saved('masha').some((x) => x.endsWith('.kreis.json')), 'B2: обычные права — копия после одобрения Алексея')
 
   // ---------- версии: у Коли старая ----------
-  await C.app.close().catch(() => {}); await wait(1500)
+  await closeApp(C); await wait(1500)
   const Cold = await launch('kolya', { KREIS_MODEL: '2' })
   await step(Cold, 'старый Коля', async () => {
     await text(Cold.page, 'С возвращением').waitFor({ timeout: 30000 })
@@ -232,7 +235,7 @@ try {
   await step(A, 'версия в участниках', async () => { await text(A.page, 'Участники').click(); await A.page.locator('.mtable-row', { hasText: 'Коля' }).getByText('· старая').waitFor({ timeout: 10000 }) })
   ok(true, 'V3: в списке участников у Коли отмечена старая версия')
   await shot(A, '16-ver-members')
-  await Cold.app.close().catch(() => {}); await wait(1500)
+  await closeApp(Cold); await wait(1500)
   // ---------- версии: старый Крайс не входит ----------
   {
     const O = await launch('old', { KREIS_MODEL: '2' })
@@ -245,7 +248,7 @@ try {
     })
     ok(true, 'V4: старая версия не входит на доску — «Нужна новая версия Крайса»')
     await shot(O, '17-ver-join')
-    await O.app.close().catch(() => {})
+    await closeApp(O)
   }
 
   // ---------- S4: частичная доставка ----------
@@ -278,7 +281,7 @@ try {
   })
   ok(true, 'A8: Коля открыл базу кодом восстановления, задал новый пароль и получил пропущенную задачу (S4 → доставка)')
   await shot(C2, '08-recovered')
-  await C2.app.close().catch(() => {})
+  await closeApp(C2)
 
   await step(A, 'исключить Машу', async () => {
     await text(A.page, 'Участники').click()
@@ -289,7 +292,7 @@ try {
   await step(B2, 'доска закрылась', async () => { await text(B2.page, 'вам больше недоступна').waitFor({ timeout: 30000 }) })
   ok(true, 'C8→C11: у исключённой Маши доска закрылась')
   await shot(B2, '05-removed')
-  await B2.app.close().catch(() => {})
+  await closeApp(B2)
 
   // ---------- язык интерфейса ----------
   await step(A, 'английский', async () => {
@@ -314,7 +317,7 @@ try {
 } catch (e) {
   // шаг уже записан как FAIL
 } finally {
-  for (const x of [A, B]) await x.app.close().catch(() => {})
+  for (const x of [A, B]) await closeApp(x)
   rmSync(base, { recursive: true, force: true })
 }
 console.log(failed ? `ЕСТЬ ОШИБКИ: ${failed} из ${n + failed}` : `ВСЁ ПРОШЛО: ${n}`)
