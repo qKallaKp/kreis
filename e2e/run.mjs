@@ -42,6 +42,23 @@ async function step(who, title, fn) {
   try { await fn() } catch (e) { failed++; console.error('FAIL', `${who.name}: ${title}:`, e.message.split('\n')[0]); for (const x of live) await shot(x, 'fail-' + title.replace(/[^\wА-Яа-я]+/g, '_')); throw e }
 }
 
+// вход по коду: если соседи сами не нашлись (на машинах GitHub с macOS мультикаст закрыт), — вручную по адресу Алексея
+const visible = (loc) => loc.isVisible().catch(() => false)
+async function connect(who, c, done, ms = 60000) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) {
+    if (await done()) return
+    if (await visible(btn(who.page, 'Ввести адрес вручную'))) {
+      const port = await A.page.evaluate(() => (window).kreis.myAddress().then((a) => a.port))
+      await btn(who.page, 'Ввести адрес вручную').click()
+      const inputs = who.page.locator('input'); await inputs.nth(0).fill('127.0.0.1'); await inputs.nth(1).fill(String(port)); await inputs.nth(2).fill(c).catch(() => {})
+      await btn(who.page, 'Подключиться').click()
+    }
+    await wait(500)
+  }
+  throw new Error(`не дождались за ${ms / 1000} с`)
+}
+
 // первый запуск: имя, пароль, код восстановления
 async function onboard(who, name, pw) {
   const p = who.page
@@ -168,7 +185,7 @@ try {
     await text(C.page, 'Войти по приглашению').click()
     await C.page.locator('input').first().fill(code)
     await btn(C.page, 'Подключиться').click()
-    await text(C.page, 'Код устарел').waitFor({ timeout: 60000 })
+    await connect(C, code, () => visible(text(C.page, 'Код устарел')))
   })
   ok(true, 'C-03 / I2: второй раз тем же кодом войти нельзя')
   const newCode = async () => {
@@ -182,14 +199,14 @@ try {
   const tryJoin = async (c2) => { const inp = C.page.locator('input').first(); await inp.fill(c2); await btn(C.page, 'Подключиться').click() }
   // C-02 / I3: отказ
   const code2 = await newCode()
-  await step(C, 'вход с отказом', async () => { await tryJoin(code2); await btn(A.page, 'Отклонить').waitFor({ timeout: 45000 }); await btn(A.page, 'Отклонить').click(); await text(C.page, 'Вход отклонён').waitFor({ timeout: 30000 }); await text(C.page, 'не впустил').waitFor({ timeout: 5000 }) })
+  await step(C, 'вход с отказом', async () => { await tryJoin(code2); await connect(C, code2, () => visible(btn(A.page, 'Отклонить'))); await btn(A.page, 'Отклонить').click(); await text(C.page, 'Вход отклонён').waitFor({ timeout: 30000 }); await text(C.page, 'не впустил').waitFor({ timeout: 5000 }) })
   ok(true, 'C-02 / I3: Алексей отклонил — Коля видит «не впустил»')
   await shot(C, '06-declined')
   // впускаем по новому коду
   const code3 = await newCode()
   await step(C, 'вход Коли', async () => {
     if (await btn(C.page, 'Ввести новый код').isVisible().catch(() => false)) await btn(C.page, 'Ввести новый код').click()
-    await tryJoin(code3); await btn(A.page, 'Впустить').waitFor({ timeout: 45000 }); await btn(A.page, 'Впустить').click()
+    await tryJoin(code3); await connect(C, code3, () => visible(btn(A.page, 'Впустить'))); await btn(A.page, 'Впустить').click()
     await text(C.page, 'Согласовать смету').waitFor({ timeout: 30000 })
   })
   ok(true, 'C-01: Коля вошёл по новому коду')
@@ -246,7 +263,7 @@ try {
     await step(O, 'вход старой версией', async () => {
       await text(O.page, 'Войти по приглашению').click()
       await O.page.locator('input').first().fill(oc); await btn(O.page, 'Подключиться').click()
-      await text(O.page, 'Нужна новая версия Крайса').waitFor({ timeout: 60000 })
+      await connect(O, oc, () => visible(text(O.page, 'Нужна новая версия Крайса')))
     })
     ok(true, 'V4: старая версия не входит на доску — «Нужна новая версия Крайса»')
     await shot(O, '17-ver-join')
