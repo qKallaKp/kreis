@@ -202,14 +202,16 @@ function TaskHead({ t, onClose, onTab, asTab, onCollapse }: { t: Task; onClose?:
   const [title, setTitle] = useState(t.title), [edit, setEdit] = useState(false)
   const [status, setStatus] = useState<DOMRect | null>(null), [who, setWho] = useState<DOMRect | null>(null), [more, setMore] = useState<DOMRect | null>(null)
   useEffect(() => setTitle(t.title), [t.title])
+  const ds = draftSprint(b), as = activeSprint(b)
+  const inDraft = t.where === 'backlog' && !!ds && t.sprint === ds.id
   const author = nameOf(b, t.author) + (member(b, t.author)?.me ? ' (вы)' : '')
-  const where = t.where === 'backlog' ? ' · бэклог' : t.where === 'archive' ? ' · архив' : t.where === 'done' ? ' · завершена' : ''
+  const where = inDraft ? ` · черновик спринта ${ds!.num}` : t.where === 'backlog' ? ' · бэклог' : t.where === 'archive' ? ' · архив' : t.where === 'done' ? ' · завершена' : ''
   const people = (t.delivery.state === 'conflict' ? t.delivery.who : t.delivery.missing || [])!.map((p) => member(b, p)!).filter(Boolean)
   const saveTitle = () => { setEdit(false); if (title.trim() && title !== t.title) act('task.set', { id: t.id, field: 'title', value: title.trim() }, [{ type: 'task.set', data: { id: t.id, field: 'title', value: t.title } }]); else setTitle(t.title) }
-  const ds = draftSprint(b), as = activeSprint(b)
   const statusBtn = t.where === 'board' || t.where === 'done' ? <FilterChip label={colName(b, t.column)} state={status ? 'Open' : 'Default'} onClick={(e) => setStatus((e.currentTarget as HTMLElement).getBoundingClientRect())} /> : null
   const delivery = t.delivery.state !== 'ok' && <Delivery state={t.delivery.state} mark people={people} onClick={(e) => setWho((e.currentTarget as HTMLElement).getBoundingClientRect())} />
-  const backlogActs = t.where === 'backlog' && <>{b.params.sprints && ds ? <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'sprint', value: ds.id } }]); onClose?.() }}>Взять себе в спринт {ds.num}</Button>
+  const backlogActs = t.where === 'backlog' && <>{inDraft ? <>{t.assignee !== (window as any).__me && <Button onClick={() => act('task.set', { id: t.id, field: 'assignee', value: (window as any).__me }, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: t.assignee } }], `${t.num}: исполнитель — вы`)}>Взять себе</Button>}
+    <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: null }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: ds!.id } }], `${t.num} убрана из спринта ${ds!.num}`); onClose?.() }}>Убрать из спринта</Button></> : b.params.sprints && ds ? <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'sprint', value: ds.id } }]); onClose?.() }}>Взять себе в спринт {ds.num}</Button>
     <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: ds.id }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: null } }], `${t.num} в спринте ${ds.num}`); onClose?.() }}>В спринт {ds.num}</Button></> :
     <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'where', value: 'board' } }]); onClose?.() }}>Взять себе</Button>
       <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'where', value: 'board' }, [{ type: 'task.set', data: { id: t.id, field: 'where', value: 'backlog' } }], `${t.num} на доске`); onClose?.() }}>На доску</Button></>}</>
