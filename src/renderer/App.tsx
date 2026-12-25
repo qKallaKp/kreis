@@ -61,6 +61,13 @@ export function App() {
     })
     if (!boardId || !ids.includes(boardId)) setBoardId(ids[0] || null)
   }, [snap])
+  // подсвечена должна быть вкладка той доски, что на экране (например, только что созданной через «+»)
+  useEffect(() => {
+    const cur = tabs[activeTab]
+    if (cur && (cur.kind === 'board' ? cur.id : cur.board) === boardId) return
+    const i = tabs.findIndex((t) => t.kind === 'board' && t.id === boardId)
+    if (i >= 0) setActiveTab(i)
+  }, [boardId, tabs])
   const board = snap?.boards.find((b) => b.id === boardId) || null
 
   // журнал текущей доски — для истории, статистики и сводки

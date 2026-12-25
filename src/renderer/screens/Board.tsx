@@ -113,7 +113,7 @@ export function BoardView({ panelTask, setPanelTask }: { panelTask: string | nul
     const undo: any[] = []
     if (t.where === 'backlog') { await act('task.set', { id: t.id, field: 'where', value: 'board' }, null); undo.push({ type: 'task.set', data: { id: t.id, field: 'where', value: 'backlog' } }) }
     if (t.column !== col) { await act('task.set', { id: t.id, field: 'column', value: col }, null); undo.unshift({ type: 'task.set', data: { id: t.id, field: 'column', value: t.column } }) }
-    const r = rankAt(col, Math.min(idx, 1e6), t.id); if (r !== t.rank) await act('task.set', { id: t.id, field: 'rank', value: r }, null)
+    const r = rankAt(col, Math.min(idx, 1e6), t.id); if (r !== t.rank) { await act('task.set', { id: t.id, field: 'rank', value: r }, null); if (undo.length) undo.push({ type: 'task.set', data: { id: t.id, field: 'rank', value: t.rank } }) }
     if (undo.length) say(`${t.num} → «${colName(b, col)}»`, () => k2.actMany(b.id, undo))
   }
   const create = async (col: string) => {
