@@ -4,7 +4,7 @@ import { tx } from '../i18n'
 import { Button, Dialog, Toggle } from '../ds/ds'
 import { k } from '../lib'
 
-export type Upd = { state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; current: string; version?: string; percent?: number; error?: string; onQuit?: boolean; checkedAt?: number }
+export type Upd = { state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; current: string; manual?: boolean; opened?: boolean; version?: string; percent?: number; error?: string; onQuit?: boolean; checkedAt?: number }
 
 export function useUpdate() {
   const [u, setU] = useState<Upd | null>(null)
@@ -26,11 +26,16 @@ export function UpdateOffer({ u, onOpen }: { u: Upd | null; onOpen: () => void }
   return <div className="upd-offer box">
     <div className="onb-col" style={{ gap: 6 }}><b className="t-task">{tx("Вышла новая версия Крайса — {0}", u.version)}</b>
       <span className="t-body c-secondary">{tx("Сейчас у вас {0}. Скачать и установить? Доски и настройки сохранятся.", u.current)}</span></div>
-    <div className="onb-row" style={{ gap: 8 }}><Button onClick={() => { k.downloadUpdate(); onOpen() }}>{tx("Скачать")}</Button><Button type="Ghost" onClick={() => setHidden(u.version!)}>{tx("Позже")}</Button></div>
+    <div className="onb-row" style={{ gap: 8 }}><Button onClick={() => { if (!u.manual) k.downloadUpdate(); onOpen() }}>{tx("Скачать")}</Button><Button type="Ghost" onClick={() => setHidden(u.version!)}>{tx("Позже")}</Button></div>
   </div>
 }
 
 export function UpdateDialog({ u, pending, onClose }: { u: Upd; pending: number; onClose: () => void }) {
+  if (u.state === 'available' && u.manual) return <Dialog title={u.opened ? tx("Скачиваем версию {0} в браузере", u.version) : tx("Доступна версия {0}", u.version)} onClose={onClose}
+    text={u.opened ? tx("Когда файл скачается: выйдите из Крайса, откройте Kreis-Mac.dmg и перетащите Крайс в «Программы» → «Заменить». Доски, задачи и пароль останутся на месте.")
+      : tx("У вас {0}. На Mac Крайс обновляется вручную: скачается файл .dmg — откройте его и перетащите Крайс в «Программы» с заменой. Доски, задачи и пароль останутся на месте.", u.current)}
+    actions={u.opened ? <><Button type="Secondary" onClick={() => k.downloadUpdate()}>{tx("Скачать ещё раз")}</Button><Button onClick={onClose}>{tx("Хорошо")}</Button></>
+      : <><Button onClick={() => k.downloadUpdate()}>{tx("Скачать для Mac")}</Button><Button type="Secondary" onClick={onClose}>{tx("Позже")}</Button></>} />
   if (u.state === 'available') return <Dialog title={tx("Доступна версия {0}", u.version)} onClose={onClose} text={tx("У вас {0}. Обновление скачается с GitHub — около 90 МБ. Доски, задачи и настройки останутся на месте.", u.current)}
     actions={<><Button onClick={() => k.downloadUpdate()}>{tx("Скачать")}</Button><Button type="Secondary" onClick={onClose}>{tx("Позже")}</Button></>} />
   if (u.state === 'downloading') return <Dialog title={tx("Скачиваем версию {0}", u.version)} onClose={onClose} text={tx("Можно продолжать работать. Когда скачается, Крайс спросит, когда установить.")}

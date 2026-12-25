@@ -90,7 +90,7 @@ function Connection() {
         {d.interfaces.map((i: any) => <div key={i.address} className="kv"><span className={i.virtual ? 'c-muted' : ''}>{i.iface}{i.virtual ? tx(" · виртуальный адаптер") : ''}</span><b className={i.virtual ? 'c-muted' : ''}>{i.address} : {d.port}</b></div>)}
         {nets.map((n) => <div key={n.iface + n.name} className="kv"><span>{tx("Сеть «")}{n.name}»</span><b className={n.category === 'Public' ? 'c-danger' : ''}>{n.category === 'Public' ? tx("Общедоступная") : n.category === 'Private' ? tx("Частная") : tx("Доменная")}</b></div>)}
         <div className="onb-row" style={{ gap: 8, marginTop: 6 }}>
-          <Button type="Secondary" disabled={busy} onClick={async () => { setBusy(true); const r = await k.fixFirewall(); setBusy(false); say(r.ok ? tx("Брандмауэр больше не мешает Крайсу") : r.error) }}>{tx("Исправить связь")}</Button>
+          {k.platform === 'win32' && <Button type="Secondary" disabled={busy} onClick={async () => { setBusy(true); const r = await k.fixFirewall(); setBusy(false); say(r.ok ? tx("Брандмауэр больше не мешает Крайсу") : r.error) }}>{tx("Исправить связь")}</Button>}
           <Button type="Ghost" onClick={async () => { const p = await k.saveReport(); if (p) say(tx("Отчёт сохранён: ") + p) }}>{tx("Сохранить отчёт")}</Button>
         </div>
         <span className="t-body-s c-secondary">{tx("«Исправить связь» разрешает Крайсу входящие соединения в брандмауэре Windows. Понадобятся права администратора.")}</span>

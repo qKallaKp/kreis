@@ -311,7 +311,9 @@ try {
     await A.page.getByText('Board', { exact: true }).first().click()
     await btn(A.page, '+ Task').click()
     const f = A.page.getByPlaceholder('Task name'); await f.fill('Last one'); await f.press('Enter'); await f.press('Escape')
-    await A.page.locator('.titlebar .win button').last().click()
+    // кнопка «закрыть» на Windows — своя в шапке, на Mac — системная: закрываем окно так же, как она
+    if (process.platform === 'darwin') await A.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+    else await A.page.locator('.titlebar .win button').last().click()
     await text(A.page, 'not seen by anyone yet').waitFor({ timeout: 15000 })
   })
   ok(true, 'C5: при закрытии с неотправленными правками — предупреждение')

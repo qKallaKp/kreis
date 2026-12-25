@@ -168,6 +168,7 @@ button.dlv { text-align: left }
 .titlebar .grow { flex: 1 } .titlebar .sync { margin-right: 12px }
 .titlebar .win { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; margin-left: 4px }
 .titlebar .win button { width: 28px; height: 28px; display: grid; place-items: center; font: 400 14px/20px var(--sans); color: var(--text-secondary) }
+.mac .titlebar { padding-left: 84px } .mac .titlebar .win { display: none }
 .titlebar .win button:hover { background: var(--bg-selected); color: var(--text-primary) }
 .wtab { position: relative; display: flex; align-items: center; gap: 10px; height: 40px; min-width: 120px; max-width: 220px; min-width: 0; padding: 0 12px 0 16px; box-shadow: inset 1px 0 0 var(--line-grid), inset -1px 0 0 var(--line-grid); margin-right: -1px; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); flex: none }
 .wtab.on { background: var(--bg-app); color: var(--text-primary) }

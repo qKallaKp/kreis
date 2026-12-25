@@ -884,5 +884,10 @@
  "Скачать версию {0}": "Download version {0}",
  "У {0} Крайс {1}, у вас — {2}.": "{0} has Kreis {1}, you have {2}.",
  "У {0} Крайс новее{1}. Обновитесь — пока версии разные, доска у вас может выглядеть не так, как у них.": "{0} has a newer Kreis{1}. Update — while versions differ, the board may look different for you than for them.",
- "У {0} старая версия Крайса{1}. Пока не обновятся, доска у вас может выглядеть по-разному. Попросите открыть Параметры → Проверить обновления.": "{0} has an old version of Kreis{1}. Until they update, the board may look different for you. Ask them to open Settings → Check for updates."
+ "У {0} старая версия Крайса{1}. Пока не обновятся, доска у вас может выглядеть по-разному. Попросите открыть Параметры → Проверить обновления.": "{0} has an old version of Kreis{1}. Until they update, the board may look different for you. Ask them to open Settings → Check for updates.",
+ "Скачиваем версию {0} в браузере": "Downloading version {0} in your browser",
+ "Когда файл скачается: выйдите из Крайса, откройте Kreis-Mac.dmg и перетащите Крайс в «Программы» → «Заменить». Доски, задачи и пароль останутся на месте.": "When the file is downloaded: quit Kreis, open Kreis-Mac.dmg and drag Kreis to Applications → Replace. Boards, tasks and password stay as they are.",
+ "У вас {0}. На Mac Крайс обновляется вручную: скачается файл .dmg — откройте его и перетащите Крайс в «Программы» с заменой. Доски, задачи и пароль останутся на месте.": "You have {0}. On Mac, Kreis updates manually: a .dmg file will download — open it and drag Kreis to Applications, replacing the old one. Boards, tasks and password stay as they are.",
+ "Скачать ещё раз": "Download again",
+ "Скачать для Mac": "Download for Mac"
 }

@@ -10,7 +10,8 @@
     "build": "npm run build:main && npm run build:preload && npm run build:ui",
     "test": "esbuild test/sync.test.ts --bundle --platform=node --format=esm --outfile=dist-test/sync.mjs --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\" && node dist-test/sync.mjs",
     "start": "npm run build && electron .",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never"
   },
   "keywords": [],
   "author": "Kreis",
@@ -82,6 +83,32 @@
         "provider": "generic",
         "url": "https://github.com/qKallaKp/kreis/releases/download/latest"
       }
-    ]
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Kreis-Mac-${arch}.${ext}",
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Крайс находит коллег в вашей сети и обменивается с ними правками напрямую, без сервера.",
+        "NSBonjourServices": [
+          "_p2p._udp"
+        ]
+      }
+    },
+    "dmg": {
+      "title": "Крайс ${version}",
+      "artifactName": "Kreis-Mac-${arch}.${ext}"
+    },
+    "afterPack": "scripts/mac-adhoc-sign.cjs"
   }
 }

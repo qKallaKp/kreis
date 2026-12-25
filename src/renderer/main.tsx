@@ -25,6 +25,7 @@ const kreis = (window as any).kreis
   let lang: Lang = 'ru'
   try { const s = await kreis.settings(); if (s?.lang === 'en') lang = 'en' } catch {}
   setLang(lang)
+  if ((window as any).kreis?.platform === 'darwin') document.documentElement.classList.add('mac')
   const { App } = await import('./App')
   createRoot(document.getElementById('root')!).render(<App />)
 })()

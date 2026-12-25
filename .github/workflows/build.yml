@@ -1,4 +1,4 @@
-name: Сборка для Windows
+name: Сборка для Windows и Mac
 on:
   push:
     branches: [main]
@@ -47,18 +47,87 @@ jobs:
         with:
           name: Kreis-Setup
           path: |
-            release/*.exe
+            release/Kreis-Setup.exe
+            release/Kreis-Setup.exe.blockmap
             release/latest.yml
-      # релиз «latest»: установщик + latest.yml (по нему приложение узнаёт о новой версии) + blockmap
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - name: Тест синхронизации (три узла)
+        run: npm test
+      - name: Номер версии
+        run: |
+          VER="0.2.${{ github.run_number }}"
+          npm version "$VER" --no-git-tag-version --allow-same-version
+          echo "VER=$VER" >> "$GITHUB_ENV"
+      # без сертификата Apple: подпись ad-hoc (scripts/mac-adhoc-sign.cjs), для M и для Intel
+      - name: Образ .dmg
+        run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Приложение подписано и открывается
+        run: |
+          codesign --verify --deep --strict "release/mac-arm64/Kreis.app"
+          ls -la release/*.dmg
+          echo "version: $VER" > release/latest-mac.yml
+      - name: Главный процесс запускается без ошибок
+        run: node scripts/smoke-main.cjs
+      - name: Сквозные тесты (Electron, 3 участника)
+        run: node e2e/run.mjs
+        timeout-minutes: 20
+      - name: Снимки сквозных тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots-mac
+          path: e2e-shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kreis-Mac
+          path: |
+            release/Kreis-Mac-arm64.dmg
+            release/Kreis-Mac-x64.dmg
+            release/latest-mac.yml
+
+  # релиз «latest»: публикуем, только если Windows прошла все тесты; файлы Mac — если прошла и Mac
+  release:
+    needs: [windows, mac]
+    if: always() && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Kreis-Setup
+          path: out
+      - uses: actions/download-artifact@v4
+        if: needs.mac.result == 'success'
+        with:
+          name: Kreis-Mac
+          path: out
       - name: Обновить релиз «latest»
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MAC_OK: ${{ needs.mac.result == 'success' }}
         run: |
-          NOTES="Крайс $VER · коммит ${GITHUB_SHA:0:7}. Скачайте Kreis-Setup.exe и установите поверх прежней версии — данные сохранятся. Дальше Крайс сам предложит обновиться."
+          VER="0.2.${{ github.run_number }}"
+          NOTES="Крайс $VER · коммит ${GITHUB_SHA:0:7}.
+          Windows: скачайте Kreis-Setup.exe и установите поверх прежней версии — данные сохранятся. Дальше Крайс сам предложит обновиться.
+          Mac: Kreis-Mac-arm64.dmg — для Mac с процессором M1–M4, Kreis-Mac-x64.dmg — для Mac с Intel. Откройте .dmg и перетащите Крайс в «Программы»."
           gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Крайс — последняя сборка" --notes "$NOTES"
-          gh release upload latest release/Kreis-Setup.exe release/Kreis-Setup.exe.blockmap release/latest.yml --clobber
+          gh release upload latest out/* --clobber
+          KEEP="Kreis-Setup.exe Kreis-Setup.exe.blockmap latest.yml Kreis-Mac-arm64.dmg Kreis-Mac-x64.dmg latest-mac.yml"
           for a in $(gh release view latest --json assets -q '.assets[].name'); do
-            case "$a" in Kreis-Setup.exe|Kreis-Setup.exe.blockmap|latest.yml) ;; *) gh release delete-asset latest "$a" -y ;; esac
+            case " $KEEP " in *" $a "*) ;; *) gh release delete-asset latest "$a" -y ;; esac
           done
           gh release edit latest --title "Крайс $VER" --notes "$NOTES"

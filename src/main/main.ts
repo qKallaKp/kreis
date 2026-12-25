@@ -1,5 +1,5 @@
 // Главный процесс: окно без системной рамки (своя шапка из макета), трей, ядро Крайса и IPC.
-import { app, BrowserWindow, ipcMain, dialog, clipboard, shell, Tray, Menu, nativeImage, Notification, nativeTheme } from 'electron'
+import { net, app, BrowserWindow, ipcMain, dialog, clipboard, shell, Tray, Menu, nativeImage, Notification, nativeTheme } from 'electron'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeFileSync, readFileSync, existsSync, statSync } from 'node:fs'
@@ -36,13 +36,15 @@ function changed() {
     lastPending = pending; updateTray(pending)
   }, 120)
 }
+const isMac = process.platform === 'darwin'
+const FEED = 'https://github.com/qKallaKp/kreis/releases/download/latest'
 const icon = (f: string) => nativeImage.createFromPath(join(here, 'assets', f))
 function updateTray(pending: number) { if (tray) { tray.setToolTip(pending ? M(`Крайс · ${pending} правок ждут коллег`, `Kreis · ${pending} changes waiting for colleagues`) : M('Крайс · всё доставлено', 'Kreis · everything delivered')); tray.setImage(icon(pending ? 'tray.png' : 'tray-off.png')) } }
 
 function showWindow() { inTray = false; if (!win) return; win.show(); win.focus() }
 function makeTray(rebuild = false) {
   if (tray && !rebuild) return
-  if (!tray) tray = new Tray(icon('tray.png'))
+  if (!tray) tray = new Tray(isMac ? icon('tray.png').resize({ width: 18, height: 18 }) : icon('tray.png'))
   tray.setContextMenu(Menu.buildFromTemplate([{ label: M('Открыть Крайс', 'Open Kreis'), click: showWindow }, { type: 'separator' }, { label: M('Выйти', 'Quit'), click: () => { quitting = true; app.quit() } }]))
   tray.on('click', showWindow)
 }
@@ -73,7 +75,9 @@ async function boot() {
     win?.flashFrame(true)
   })
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 1024, minHeight: 640, frame: false, show: false,
+    width: 1280, height: 800, minWidth: 1024, minHeight: 640, show: false,
+    // Windows: своя шапка с кнопками справа; Mac: системные «светофоры» слева, шапка та же
+    ...(isMac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 16, y: 13 } } : { frame: false }),
     title: profile ? M(`Крайс (профиль ${profile})`, `Kreis (profile ${profile})`) : M('Крайс', 'Kreis'), icon: icon('icon.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f0f0f' : '#e4e4e2',
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true },
@@ -170,8 +174,8 @@ h('theme', () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'))
 h('settings', () => settings)
 
 // ---------- обновления с GitHub: проверяем сами, но скачиваем и ставим только по согласию пользователя ----------
-type UpdState = { state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; current: string; version?: string; notes?: string; percent?: number; error?: string; onQuit?: boolean; checkedAt?: number }
-let upd: UpdState = { state: 'idle', current: app.getVersion() }
+type UpdState = { state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; current: string; manual?: boolean; opened?: boolean; version?: string; notes?: string; percent?: number; error?: string; onQuit?: boolean; checkedAt?: number }
+let upd: UpdState = { state: 'idle', current: app.getVersion(), manual: isMac }
 const setUpd = (p: Partial<UpdState>) => { upd = { ...upd, ...p }; send('kreis:update', upd) }
 autoUpdater.autoDownload = false            // ничего не качаем без «Скачать»
 autoUpdater.autoInstallOnAppQuit = false    // и не ставим без «Установить»
@@ -184,7 +188,20 @@ autoUpdater.on('error', (e: any) => { core?.note('warn', 'обновление: 
 async function checkUpdate() {
   if (!app.isPackaged) { setUpd({ state: 'error', error: M('Обновления работают только в установленной версии', 'Updates only work in the installed app') }); return upd }
   if (upd.state === 'downloading' || upd.state === 'ready') return upd
+  if (isMac) return checkMac()
   try { await autoUpdater.checkForUpdates() } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) }
+  return upd
+}
+// Mac: без подписи Apple система не даёт приложению заменить само себя — узнаём о версии и даём скачать .dmg
+const newer = (a: string, b: string) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false }
+async function checkMac() {
+  setUpd({ state: 'checking', error: undefined })
+  try {
+    const r = await net.fetch(FEED + '/latest-mac.yml', { cache: 'no-store' }); if (!r.ok) throw new Error('GitHub: ' + r.status)
+    const v = /^version:\s*(\S+)/m.exec(await r.text())?.[1]
+    if (v && newer(v, app.getVersion())) setUpd({ state: 'available', version: v, checkedAt: Date.now(), opened: false })
+    else setUpd({ state: 'none', checkedAt: Date.now() })
+  } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) }
   return upd
 }
 let checkTimer: any = null
@@ -196,7 +213,9 @@ function scheduleChecks() {
 }
 h('updateState', () => upd)
 h('checkUpdate', () => checkUpdate())
-h('downloadUpdate', async () => { if (upd.state !== 'available' && upd.state !== 'error') return upd; setUpd({ state: 'downloading', percent: 0, error: undefined }); try { await autoUpdater.downloadUpdate() } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) } return upd })
+h('downloadUpdate', async () => {
+  if (isMac) { if (upd.version) { shell.openExternal(`${FEED}/Kreis-Mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}.dmg`); setUpd({ state: 'available', opened: true }) } return upd }
+  if (upd.state !== 'available' && upd.state !== 'error') return upd; setUpd({ state: 'downloading', percent: 0, error: undefined }); try { await autoUpdater.downloadUpdate() } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) } return upd })
 h('installUpdate', (when: 'now' | 'quit') => {
   if (upd.state !== 'ready') return upd
   if (when === 'quit') { autoUpdater.autoInstallOnAppQuit = true; setUpd({ onQuit: true }); return upd }
@@ -221,6 +240,7 @@ h('win', (cmd: string) => {
 })
 
 app.on('second-instance', showWindow)
+app.on('activate', () => { if (win) showWindow() })  // Mac: клик по значку в доке
 app.whenReady().then(boot).catch((e) => { dialog.showErrorBox(M('Крайс не запустился', 'Kreis failed to start'), String(e?.stack || e)); app.quit() })
 app.on('before-quit', () => { quitting = true })
 app.on('will-quit', async (e) => { if (core?.started) { e.preventDefault(); await core.stop().catch(() => {}); core.started = false; app.exit(0) } })
