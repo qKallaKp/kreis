@@ -28,6 +28,8 @@ jobs:
         run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Главный процесс запускается без ошибок
+        run: node scripts/smoke-main.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Kreis-Setup

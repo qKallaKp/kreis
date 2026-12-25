@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { Core } from '../core/core.js'
-import electronUpdater from 'electron-updater'
-const { autoUpdater } = electronUpdater
+import { autoUpdater } from 'electron-updater'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const profile = process.argv.find((a) => a.startsWith('--profile='))?.split('=')[1]

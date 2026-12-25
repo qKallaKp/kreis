@@ -1,4 +1,5 @@
 node_modules/
+!test/smoke/node_modules/
 dist/
 dist-test/
 release/
