@@ -209,6 +209,14 @@ export function deriveState(input: Op[]): BoardState | null {
         const s = st.sprintList.find((x) => x.id === d.id); if (!s || s.state !== 'draft' || st.sprintList.some((x) => x.state === 'active')) break
         s.state = 'active'; s.startedTs = op.ts; if (d.start) s.start = d.start; if (d.end) s.end = d.end
         let planned = 0, n = 0
+        const final = st.columns.at(-1)!.id
+        // Задачи, которые уже стоят на доске без спринта (доска жила без спринтов или между спринтами),
+        // не должны пропасть: незаконченные входят в начатый спринт и остаются в своих колонках,
+        // законченные (в последней колонке) считаются сделанными до спринта и уходят с доски, как при завершении.
+        for (const t of Object.values(st.tasks)) if (t.where === 'board' && !t.sprint) {
+          if (t.column === final) t.where = 'done'
+          else t.sprint = s.id
+        }
         for (const t of Object.values(st.tasks)) if (t.sprint === s.id && (t.where === 'backlog' || t.where === 'board')) {
           if (t.where === 'backlog') { t.where = 'board'; t.column = st.columns[0].id; t.columnSince = op.ts; t.movedTs = op.ts }
           planned += convertEstimate(t.estimate, 'sp', st.rate) || 0; n++

@@ -61,6 +61,23 @@ await A2.syncPeer(C2.peerId).catch(() => {})
 await A2.act(bid, 'member.remove', { peer: C2.peerId })
 ok(await until(() => C2.closedBoards.length === 1, 6000), 'у Коли доска закрылась после исключения')
 ok(await until(() => !C2.boards.has(bid)), 'данные доски удалены у Коли')
+
+// BUG-4: включили спринты на доске, где уже есть задачи, — задачи не должны пропасть
+{
+  const sb = await A2.createBoard({ name: 'Спринты потом', columns: ['К работе', 'В работе', 'Готово'], sprints: false, unit: 'sp' })
+  const cols = (A2.snapshot().boards.find((b: any) => b.id === sb) as any).columns.map((c: any) => c.id)
+  const a = await A2.act(sb, 'task.create', { title: 'начатая', column: cols[1] })
+  const d = await A2.act(sb, 'task.create', { title: 'сделанная', column: cols[2] })
+  await A2.act(sb, 'board.set', { key: 'sprints', value: true, sprintId: 'sp1' })
+  const n = await A2.act(sb, 'task.create', { title: 'в черновик', where: 'backlog', sprint: 'sp1' })
+  await A2.act(sb, 'sprint.start', { id: 'sp1' })
+  const bs = A2.snapshot().boards.find((b: any) => b.id === sb) as any
+  const t = (id: string) => bs.tasks.find((x: any) => x.id === id)
+  ok(t(a).where === 'board' && t(a).sprint === 'sp1' && t(a).column === cols[1], 'начатая задача вошла в спринт и осталась в своей колонке')
+  ok(t(d).where === 'done', 'сделанная до спринта ушла с доски в сделанные')
+  ok(t(n).where === 'board' && t(n).column === cols[0], 'задача из черновика на доске в первой колонке')
+  ok(bs.sprints.find((s: any) => s.id === 'sp1').plannedTasks === 2, 'в плане спринта 2 задачи')
+}
 await A2.stop(); await B2.stop(); await C2.stop()
 console.log(process.exitCode ? 'ЕСТЬ ОШИБКИ' : 'ВСЁ ПРОШЛО')
 process.exit()

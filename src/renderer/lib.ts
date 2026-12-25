@@ -80,7 +80,7 @@ export const colName = (b: Board, id: string) => b.columns.find((c) => c.id === 
 // задачи на доске (по выбранному режиму «чьи задачи»)
 export function boardTasks(b: Board) {
   const a = activeSprint(b)
-  return b.tasks.filter((t) => t.where === 'board' && (!b.params.sprints || !a || t.sprint === a.id))
+  return b.tasks.filter((t) => t.where === 'board' && (!b.params.sprints || !a || !t.sprint || t.sprint === a.id))
 }
 export const byRank = (a: Task, b: Task) => a.rank - b.rank || a.ts - b.ts
 export const backlogTasks = (b: Board) => b.tasks.filter((t) => t.where === 'backlog' && (!t.sprint || !b.sprints.some((s) => s.id === t.sprint && s.state === 'draft'))).sort(byRank)
