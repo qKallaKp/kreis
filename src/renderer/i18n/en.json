@@ -851,5 +851,8 @@
 "Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Проводнике.": "This is a program or script — Kreis doesn't run them from links. The file is shown in Explorer.",
 "Файл или папка не найдены": "File or folder not found",
 "Такие ссылки Крайс не открывает: только http(s), папки и документы": "Kreis doesn't open such links: only http(s), folders and documents",
-"Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.": "Too many join attempts in a row. Wait a minute and try again."
+"Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.": "Too many join attempts in a row. Wait a minute and try again.",
+"Вход отклонён": "Entry declined",
+"{0} не в сети · на связи {1}": "{0} offline · last seen {1}",
+"{0} не в сети": "{0} offline"
 }

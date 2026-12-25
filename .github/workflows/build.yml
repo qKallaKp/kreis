@@ -15,6 +15,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - name: Тест синхронизации (три узла)
         run: npm test
       # каждая сборка — новая версия 0.2.N, иначе обновление в приложении не поймёт, что есть новее
@@ -30,6 +32,17 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - name: Главный процесс запускается без ошибок
         run: node scripts/smoke-main.cjs
+      # два-три настоящих Крайса на этой Windows-машине: вход, приглашение, синхронизация, офлайн, исключение…
+      - name: Сквозные тесты (Electron, 3 участника)
+        run: node e2e/run.mjs
+        timeout-minutes: 20
+      - name: Снимки сквозных тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots
+          path: e2e-shots
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Kreis-Setup

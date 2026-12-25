@@ -100,6 +100,8 @@ export function App() {
     k.markSeen(board.id)
   }, [journal])
   useEffect(() => { const t = setInterval(() => boardId && k.markSeen(boardId), 60000); return () => clearInterval(t) }, [boardId])
+  // что пришло, пока окно на экране, — уже увидено: иначе после перезагрузки окна (смена языка) всплыло бы «Пока вас не было»
+  useEffect(() => { if (board && awayShown.current && document.visibilityState === 'visible') k.markSeen(board.id) }, [journal.length])
 
   const say = useCallback((text: string, undo?: () => void) => {
     clearTimeout(toastTimer.current); setToast({ text, undo }); if (undo) undoStack.current.push(undo)
@@ -266,7 +268,7 @@ function AwayDialog({ ops, onClose }: { ops: JOp[]; onClose: () => void }) {
   const { board, openTask } = useApp()
   const others = activeMembers(board).filter((m) => !m.me)
   const fresh = others.filter((m) => m.online).map((m) => tx("Сверено с {0} {1}", instr(m.name), ago(m.lastSync)))
-  const stale = others.filter((m) => !m.online).map((m) => tx("{0} не в сети{1}", m.name, m.lastSync ? tx(" с ") + ago(m.lastSync) : ''))
+  const stale = others.filter((m) => !m.online).map((m) => (m.lastSync ? tx("{0} не в сети · на связи {1}", m.name, ago(m.lastSync)) : tx("{0} не в сети", m.name)))
   const shown = ops.slice(-4).reverse()
   return <Dialog title={tx("Пока вас не было · {0} {1}", ops.length, plural(ops.length, tx("изменение"), tx("изменения"), tx("изменений")))} wide="x" onClose={onClose} actions={<Button wide onClick={onClose}>{tx("К доске")}</Button>}>
     <div className="note-box"><span className="t-body">{[...fresh, ...stale].join(' · ') || tx("Коллеги пока не в сети")}</span></div>

@@ -3,3 +3,4 @@ node_modules/
 dist/
 dist-test/
 release/
+e2e-shots/

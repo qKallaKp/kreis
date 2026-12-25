@@ -11,6 +11,8 @@ import { autoUpdater } from 'electron-updater'
 const here = dirname(fileURLToPath(import.meta.url))
 const profile = process.argv.find((a) => a.startsWith('--profile='))?.split('=')[1]
 if (profile) app.setPath('userData', app.getPath('userData') + '-' + profile.replace(/[^\w-]/g, ''))
+// для сквозных тестов: своя папка данных и язык; обновления в тестах не проверяем
+if (process.env.KREIS_USERDATA) app.setPath('userData', process.env.KREIS_USERDATA)
 if (!app.requestSingleInstanceLock()) app.quit()
 
 let win: BrowserWindow | null = null
@@ -52,6 +54,8 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 function loadSettings() {
   settings.lang = app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'
   try { if (existsSync(settingsFile())) settings = { ...settings, ...JSON.parse(readFileSync(settingsFile(), 'utf8')) } } catch {}
+  if (process.env.KREIS_LANG === 'ru' || process.env.KREIS_LANG === 'en') settings.lang = process.env.KREIS_LANG as any
+  if (process.env.KREIS_E2E) settings.autoCheck = false
   nativeTheme.themeSource = settings.theme
 }
 // строки главного процесса (трей, уведомления, системные окна)

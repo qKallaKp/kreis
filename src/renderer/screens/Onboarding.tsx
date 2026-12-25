@@ -12,6 +12,7 @@ export function Onboarding({ mode, name, onDone, boardName }: { mode: 'none' | '
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 4000) }
   const [recovery, setRecovery] = useState('')
   const [joinCode, setJoinCode] = useState('')
+  const [joinTry, setJoinTry] = useState(0)
   const [manual, setManual] = useState('')
   return <div className="onb">
     {step === 'hello' && <Hello onNext={(code) => { setRecovery(code); setStep('recovery') }} />}
@@ -19,7 +20,7 @@ export function Onboarding({ mode, name, onDone, boardName }: { mode: 'none' | '
     {step === 'start' && <Start onNew={() => setStep('new')} onJoin={() => setStep('code')} />}
     {step === 'new' && <NewBoard onBack={() => setStep('start')} onDone={onDone} />}
     {step === 'code' && <JoinCode onBack={() => setStep('start')} onNext={(c) => { setJoinCode(c); setManual(''); setStep('join') }} />}
-    {step === 'join' && <Joining code={joinCode} manual={manual} onDone={onDone} onNewCode={() => setStep('code')} onCancel={() => setStep('start')} onManual={() => setStep('manual')} onOther={(addr) => { setManual(addr); setStep('join') }} />}
+    {step === 'join' && <Joining key={joinCode + '|' + joinTry} code={joinCode} manual={manual} onDone={onDone} onNewCode={(c?: string) => { if (c) { setJoinCode(c); setManual(''); setJoinTry((n) => n + 1) } else setStep('code') }} onCancel={() => setStep('start')} onManual={() => setStep('manual')} onOther={(addr) => { setManual(addr); setStep('join') }} />}
     {step === 'manual' && <Manual code={joinCode} onBack={() => setStep('join')} onGo={(addr, code) => { setManual(addr); setJoinCode(code); setStep('join') }} />}
     {step === 'login' && <Login name={name} boardName={boardName} onDone={() => onDone()} onForgot={() => setStep('forgot')} />}
     {step === 'forgot' && <Forgot onBack={() => setStep('login')} onRecovered={() => setStep('newpass')} onInvite={async () => { await k.resetLocal(); setStep('hello') }} />}
@@ -139,7 +140,7 @@ function JoinCode({ onBack, onNext, initialError }: { onBack: () => void; onNext
   </div>
 }
 
-function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther }: { code: string; manual: string; onDone: (b: string) => void; onNewCode: () => void; onCancel: () => void; onManual: () => void; onOther: (addr: string) => void }) {
+function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther }: { code: string; manual: string; onDone: (b: string) => void; onNewCode: (c?: string) => void; onCancel: () => void; onManual: () => void; onOther: (addr: string) => void }) {
   const [st, setSt] = useState<any>({ stage: 'search' }), [res, setRes] = useState<any>(null), [details, setDetails] = useState(false), [diag, setDiag] = useState<any>(null), [run, setRun] = useState(0), [nets, setNets] = useState<any[]>([])
   useEffect(() => {
     setSt({ stage: 'search' }); setRes(null)
@@ -152,10 +153,11 @@ function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther 
   useEffect(() => { if (res && !res.ok) k.diagnostics().then(setDiag) }, [res])
   const who = st.who && !/^компьютер|^\d/.test(st.who) ? st.who : tx("коллеги")
   const named = who !== tx("коллеги")
-  if (res && !res.ok && res.reason === 'slow') return <JoinCode onBack={onCancel} onNext={() => onNewCode()} initialError={tx("Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.")} />
-  if (res && !res.ok && res.reason === 'badCode') return <JoinCode onBack={onCancel} onNext={() => onNewCode()} initialError={tx("Код устарел, уже использован или набран с ошибкой: он действует 24 часа и только для одного человека. Попросите новый.")} />
+  if (res && !res.ok && res.reason === 'slow') return <JoinCode onBack={onCancel} onNext={(c) => onNewCode(c)} initialError={tx("Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.")} />
+  if (res && !res.ok && res.reason === 'badCode') return <JoinCode onBack={onCancel} onNext={(c) => onNewCode(c)} initialError={tx("Код устарел, уже использован или набран с ошибкой: он действует 24 часа и только для одного человека. Попросите новый.")} />
   const stages = ['found', 'connected', 'waiting', 'done']
-  const reached = (s: string) => stages.indexOf(st.stage) >= stages.indexOf(s) || res?.ok
+  // отказ приходит после «ждём подтверждения»: соединение было, шаги до ожидания пройдены
+  const reached = (s: string) => stages.indexOf(st.stage) >= stages.indexOf(s) || res?.ok || (st.stage === 'declined' && stages.indexOf(s) <= stages.indexOf('waiting'))
   const failedConnect = res && !res.ok && res.reason !== 'declined'
   const declined = res?.reason === 'declined'
   const publicNet = nets.some((n) => n.category === 'Public')
@@ -163,7 +165,7 @@ function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther 
   return <div className="onb-col" style={{ width: 400, gap: 32 }}>
     <div className="onb-col">
       <div className="onb-col" style={{ gap: 12 }}>
-        <h2 className="t-h">{failedConnect ? tx("Не получается подключиться") : named ? tx("Подключаемся к доске {0}", gen(who)) : tx("Подключаемся к доске")}</h2>
+        <h2 className="t-h">{declined ? tx("Вход отклонён") : failedConnect ? tx("Не получается подключиться") : named ? tx("Подключаемся к доске {0}", gen(who)) : tx("Подключаемся к доске")}</h2>
         <div className="onb-col" style={{ gap: 8 }}>
           {st.stage === 'search' && !res ? <Step wait text={tx("Ищем компьютеры с Крайсом в этой сети")} /> : <Step ok={reached('found') || !!st.who} bad={res?.reason === 'notFound'} text={res?.reason === 'notFound' ? tx("Компьютер с доской не найден") : tx("Компьютер {0} найден", named ? gen(who) : tx("коллеги"))} />}
           {(reached('found') || failedConnect) && res?.reason !== 'notFound' && <Step ok={reached('connected')} bad={failedConnect && !reached('connected')} wait={st.stage === 'found' && !res} text={failedConnect && !reached('connected') ? tx("Соединение не открылось") : tx("Соединение открыто")} />}
@@ -180,7 +182,7 @@ function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther 
       </div>}
     </div>
     {!res && <Button type="Ghost" wide onClick={onCancel}>{tx("Отмена")}</Button>}
-    {declined && <div className="onb-col"><Button wide onClick={onNewCode}>{tx("Ввести новый код")}</Button><Button type="Ghost" wide onClick={onCancel}>{tx("Отмена")}</Button></div>}
+    {declined && <div className="onb-col"><Button wide onClick={() => onNewCode()}>{tx("Ввести новый код")}</Button><Button type="Ghost" wide onClick={onCancel}>{tx("Отмена")}</Button></div>}
     {failedConnect && <div className="onb-col" style={{ gap: 24 }}>
       <div className="onb-col" style={{ gap: 8 }}>
         <Button wide onClick={() => setRun(run + 1)}>{tx("Попробовать снова")}</Button>
