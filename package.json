@@ -1,0 +1,78 @@
+{
+  "name": "kreis",
+  "version": "0.1.0",
+  "description": "Крайс — доска задач без сервера для локальной сети",
+  "main": "dist/main.mjs",
+  "scripts": {
+    "build:main": "esbuild src/main/main.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/main.mjs --external:electron --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\"",
+    "build:preload": "esbuild src/preload/preload.ts --bundle --platform=node --format=cjs --outfile=dist/preload.cjs --external:electron",
+    "build:ui": "vite build",
+    "build": "npm run build:main && npm run build:preload && npm run build:ui",
+    "test": "esbuild test/sync.test.ts --bundle --platform=node --format=esm --outfile=dist-test/sync.mjs --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\" && node dist-test/sync.mjs",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win --publish never"
+  },
+  "keywords": [],
+  "author": "Kreis",
+  "license": "ISC",
+  "devDependencies": {
+    "@chainsafe/libp2p-noise": "^17.0.0",
+    "@chainsafe/libp2p-yamux": "^8.0.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/tektur": "^5.3.1",
+    "@libp2p/crypto": "^5.2.2",
+    "@libp2p/identify": "^4.1.23",
+    "@libp2p/mdns": "^12.0.44",
+    "@libp2p/peer-id": "^6.0.20",
+    "@libp2p/tcp": "^11.0.37",
+    "@libp2p/utils": "^7.4.9",
+    "@multiformats/multiaddr": "^13.0.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^33.4.11",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "it-length-prefixed": "^11.0.1",
+    "it-pipe": "^3.0.1",
+    "libp2p": "^3.6.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "uint8arrays": "^6.1.1",
+    "vite": "^8.4.6"
+  },
+  "productName": "Kreis",
+  "build": {
+    "appId": "app.kreis.desktop",
+    "productName": "Kreis",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Kreis-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": false,
+      "include": "build/installer.nsh",
+      "shortcutName": "Крайс",
+      "createDesktopShortcut": true
+    }
+  }
+}

@@ -1,0 +1,38 @@
+name: Сборка для Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Тест синхронизации (три узла)
+        run: npm test
+      - name: Установщик
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kreis-Setup
+          path: release/*.exe
+      - name: Обновить релиз «latest»
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Крайс — последняя сборка
+          prerelease: true
+          make_latest: false
+          files: release/*.exe
+          body: |
+            Сборка из коммита ${{ github.sha }}.
+            Скачайте Kreis-Setup-*.exe, установите на оба компьютера и следуйте инструкции в README.
