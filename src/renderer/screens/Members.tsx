@@ -1,5 +1,5 @@
 // C · Команда и связь: C1, C3, C7–C9, C14, C15, F10, F23, F24 + раздел «Связь» (диагностика, брандмауэр, адрес вручную)
-import { tx } from '../i18n'
+import { tx, getLang } from '../i18n'
 import React, { useEffect, useState } from 'react'
 import { Button, Avatar, Dialog, Popover, MenuItem, Radio, Input, Toast } from '../ds/ds'
 import { useApp } from '../App'
@@ -18,7 +18,7 @@ export function MembersView() {
   const syncText = (m: typeof list[0]) => {
     if (m.me) return b.pendingMine ? tx("{0} {1} ещё не у всех", b.pendingMine, plural(b.pendingMine, tx("твоя правка"), tx("твои правки"), tx("твоих правок"))) : tx("Всё у всех")
     if (!m.missing) return tx("Всё совпадает")
-    return m.missing < 10 ? tx("Нет {0} {1}", m.missing, plural(m.missing, tx("правки"), tx("правок"), tx("правок"))) : tx("Не хватает ~{0} правок", m.missing)
+    return m.missing < 10 ? (getLang() === 'en' ? `Missing ${m.missing} ${m.missing === 1 ? 'change' : 'changes'}` : tx("Нет {0} {1}", m.missing, plural(m.missing, tx("правки"), tx("правок"), tx("правок")))) : tx("Не хватает ~{0} правок", m.missing)
   }
   const target = kick ? list.find((m) => m.peer === kick) : null
   return <div className="screen">
