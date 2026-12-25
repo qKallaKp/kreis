@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 // Сквозные тесты: два (и три) настоящих Крайса на одной машине, через интерфейс.
 // Локально: xvfb-run -a node e2e/run.mjs   ·   в GitHub Actions — на Windows после сборки.
 import { _electron as electron } from 'playwright'
@@ -34,8 +35,9 @@ const btn = (p, name) => p.getByRole('button', { name, exact: true }).first()
 const text = (p, t) => p.getByText(t, { exact: false }).first()
 const live = []
 // закрыть окно; если Electron не отвечает — завершить процесс, чтобы прогон не висел
-async function closeApp(x) { if (!x) return; const r = await Promise.race([x.app.close().then(() => 'ok', () => 'ok'), wait(15000).then(() => 'hang')]); if (r === 'hang') console.log('note', x.name, 'не закрылся за 15 с — завершаю процесс'); try { x.app.process().kill() } catch {} }
-setTimeout(() => { console.error('FAIL', 'прогон дольше 15 минут — что-то зависло'); for (const x of live) try { x.app.process().kill() } catch {}; process.exit(1) }, 15 * 60_000).unref()
+async function closeApp(x) { if (!x) return; const r = await Promise.race([x.app.close().then(() => 'ok', () => 'ok'), wait(15000).then(() => 'hang')]); if (r === 'hang') console.log('note', x.name, 'не закрылся за 15 с — завершаю процесс'); killTree(x) }
+function killTree(x) { try { const pid = x.app.process().pid; if (process.platform === 'win32') execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' }); else x.app.process().kill() } catch {} }
+setTimeout(() => { console.error('FAIL', 'прогон дольше 15 минут — что-то зависло'); for (const x of live) killTree(x); process.exit(1) }, 15 * 60_000).unref()
 async function step(who, title, fn) {
   try { await fn() } catch (e) { failed++; console.error('FAIL', `${who.name}: ${title}:`, e.message.split('\n')[0]); for (const x of live) await shot(x, 'fail-' + title.replace(/[^\wА-Яа-я]+/g, '_')); throw e }
 }
@@ -318,7 +320,8 @@ try {
   // шаг уже записан как FAIL
 } finally {
   for (const x of [A, B]) await closeApp(x)
-  rmSync(base, { recursive: true, force: true })
+  // Windows может ещё держать файлы только что закрытого окна — временную папку не удалить, это не ошибка
+  try { rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }) } catch {}
 }
 console.log(failed ? `ЕСТЬ ОШИБКИ: ${failed} из ${n + failed}` : `ВСЁ ПРОШЛО: ${n}`)
 process.exit(failed ? 1 : 0)
