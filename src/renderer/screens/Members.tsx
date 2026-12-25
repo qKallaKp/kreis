@@ -85,7 +85,7 @@ function Connection() {
       <div className="box onb-col" style={{ padding: '14px 16px', gap: 8 }}>
         <b className="t-task">Этот компьютер</b>
         <div className="kv"><span>Имя</span><b>{d.host}</b></div>
-        {d.interfaces.map((i: any) => <div key={i.address} className="kv"><span>{i.iface}</span><b>{i.address} : {d.port}</b></div>)}
+        {d.interfaces.map((i: any) => <div key={i.address} className="kv"><span className={i.virtual ? 'c-muted' : ''}>{i.iface}{i.virtual ? ' · виртуальный адаптер' : ''}</span><b className={i.virtual ? 'c-muted' : ''}>{i.address} : {d.port}</b></div>)}
         {nets.map((n) => <div key={n.iface + n.name} className="kv"><span>Сеть «{n.name}»</span><b className={n.category === 'Public' ? 'c-danger' : ''}>{n.category === 'Public' ? 'Общедоступная' : n.category === 'Private' ? 'Частная' : 'Доменная'}</b></div>)}
         <div className="onb-row" style={{ gap: 8, marginTop: 6 }}>
           <Button type="Secondary" disabled={busy} onClick={async () => { setBusy(true); const r = await k.fixFirewall(); setBusy(false); say(r.ok ? 'Брандмауэр больше не мешает Крайсу' : r.error) }}>Исправить связь</Button>

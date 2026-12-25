@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, appendFileSync, readFileSync, writeFileSync, rea
 import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { networkInterfaces, hostname } from 'node:os'
+import { createSocket } from 'node:dgram'
 import { type Op, type OpType, type VV, type BoardState, deriveState, vvOf, mergeVV, covers, deliveryOf, opOrder, prefixOf } from './model.js'
 import { Vault, randomCode, normCode } from './vault.js'
 
@@ -29,6 +30,28 @@ const UI_OPS: OpType[] = ['board.set', 'column.add', 'column.rename', 'column.mo
 export interface CoreOptions { dataDir: string; port?: number; mdns?: boolean; appVersion?: string; quietMs?: number }
 interface BoardRec { ops: Map<string, Op>; vv: VV; known: Record<string, VV>; addrs: Record<string, string[]>; lastSync: Record<string, number>; seenAt: number; cache?: { n: number; st: BoardState | null }; broken?: boolean }
 export interface JoinRequest { id: string; board: string; boardName: string; peer: string; name: string; host: string; code: string; rights: string; ts: number }
+
+// Адаптеры виртуальных машин (VirtualBox, VMware, Hyper-V, Parallels) видны как обычные сетевые карты,
+// но коллега через них не достучится — такие адреса уводим в конец и не предлагаем как «мой адрес».
+const VIRTUAL_MAC = ['0a:00:27', '08:00:27', '00:50:56', '00:0c:29', '00:05:69', '00:15:5d', '00:1c:42', '00:03:ff']
+const VIRTUAL_NAME = /virtualbox|vmware|vethernet|hyper-v|docker|wsl|vbox|tap|tun|loopback|bluetooth/i
+let primaryIp: string | null = null
+// адрес, через который компьютер выходит в сеть по умолчанию (пакеты не отправляются — только выбор маршрута)
+function probePrimary() {
+  try {
+    const s = createSocket('udp4'); s.on('error', () => { try { s.close() } catch {} })
+    s.connect(53, '192.0.2.1', () => { try { primaryIp = s.address().address } catch {} try { s.close() } catch {} })
+  } catch {}
+}
+probePrimary(); setInterval(probePrimary, 60_000).unref?.()
+export function lanIfaces() {
+  const list = Object.entries(networkInterfaces()).flatMap(([n, a]) => (a || []).filter((x) => x.family === 'IPv4' && !x.internal).map((x) => ({
+    iface: n, address: x.address, netmask: x.netmask, mac: x.mac,
+    virtual: VIRTUAL_MAC.some((p) => x.mac.toLowerCase().startsWith(p)) || VIRTUAL_NAME.test(n) || x.address.startsWith('169.254.'),
+    primary: x.address === primaryIp,
+  })))
+  return list.sort((a, b) => Number(b.primary) - Number(a.primary) || Number(a.virtual) - Number(b.virtual))
+}
 
 function canon(o: any): string {
   if (o === null || typeof o !== 'object') return JSON.stringify(o)
@@ -249,7 +272,7 @@ export class Core extends EventEmitter {
   markSeen(boardId: string) { const r = this.boards.get(boardId); if (r) { r.seenAt = Date.now(); this.saveMeta(boardId) } }
 
   diagnostics() {
-    const ifaces = Object.entries(networkInterfaces()).flatMap(([n, a]) => (a || []).filter((x) => x.family === 'IPv4' && !x.internal).map((x) => ({ iface: n, address: x.address, netmask: x.netmask })))
+    const ifaces = lanIfaces()
     return {
       app: this.opts.appVersion || 'dev', host: hostname(), platform: process.platform, peerId: this.peerId, port: this.listenPort,
       listen: this.node?.getMultiaddrs().map(String) || [], interfaces: ifaces,
@@ -271,10 +294,9 @@ export class Core extends EventEmitter {
   }
 
   myAddrs(): string[] {
-    const ifaces = Object.values(networkInterfaces()).flat().filter((x: any) => x && x.family === 'IPv4' && !x.internal) as any[]
-    return ifaces.map((x) => `/ip4/${x.address}/tcp/${this.listenPort}/p2p/${this.peerId}`)
+    return lanIfaces().map((x) => `/ip4/${x.address}/tcp/${this.listenPort}/p2p/${this.peerId}`)
   }
-  myAddress() { const ifaces = Object.values(networkInterfaces()).flat().filter((x: any) => x && x.family === 'IPv4' && !x.internal) as any[]; return { addresses: ifaces.map((x) => x.address), port: this.listenPort } }
+  myAddress() { const all = lanIfaces(), real = all.filter((x) => !x.virtual); return { addresses: (real.length ? real : all).map((x) => x.address), port: this.listenPort } }
 
   // ---------- приглашение: короткий код + подтверждение ----------
   async createInvite(boardId: string, rights: 'full' | 'normal') {
