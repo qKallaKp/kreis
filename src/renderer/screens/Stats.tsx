@@ -37,7 +37,7 @@ export function StatsView() {
       <Segment tall value={mode} onChange={setMode} items={[{ v: 'est', label: b.params.unit === 'sp' ? 'Сторипоинты' : 'Часы' }, { v: 'count', label: 'Задачи' }]} />
       <span id="stats-slot" style={{ display: 'contents' }} />
     </div>
-    <div className="scroll-content"><div className="content" style={{ gap: 16, maxWidth: 1072 }}>
+    <div className="scroll-content"><div className="content" style={{ gap: 16 }}>
       <ExportStatus />
       {b.params.sprints ? <SprintStats mode={mode} /> : <FlowStats mode={mode} />}
     </div></div>
@@ -156,7 +156,7 @@ function Burndown({ planned, fact, n, todayIdx }: { planned: number; fact: numbe
   const W = 560, H = 230, L = 30, B = 22, max = Math.max(planned, ...fact, 1)
   const x = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - 10), y = (v: number) => 8 + (1 - v / max) * (H - B - 8)
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(max * p))
-  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="svgchart">
+  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="svgchart" style={{ maxHeight: 340 }}>
     {ticks.map((t) => <g key={t}><line x1={L} x2={W - 10} y1={y(t)} y2={y(t)} stroke="var(--bg-selected)" /><text x={L - 6} y={y(t) + 4} textAnchor="end">{t}</text></g>)}
     {Array.from({ length: n }, (_, i) => <text key={i} x={x(i)} y={H - 4} textAnchor="middle">{i + 1}</text>)}
     <line x1={x(0)} y1={y(planned)} x2={x(n - 1)} y2={y(0)} stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="5 4" />
@@ -167,7 +167,7 @@ function Burndown({ planned, fact, n, todayIdx }: { planned: number; fact: numbe
 function Bars({ items, avg, single }: { items: { label: string; plan?: number; done: number; muted?: boolean }[]; avg?: number; single?: boolean }) {
   const W = single ? 580 : 340, H = 220, B = 22, max = Math.max(1, ...items.map((i) => Math.max(i.plan || 0, i.done)))
   const step = (W - 20) / Math.max(1, items.length), y = (v: number) => H - B - (v / max) * (H - B - 14)
-  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="svgchart">
+  return <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="svgchart" style={{ maxHeight: 340 }}>
     {items.map((it, i) => { const cx = 10 + step * i + step / 2; return <g key={i}>
       {it.plan !== undefined && <rect x={cx - 20} y={y(it.plan)} width={40} height={H - B - y(it.plan)} fill="none" stroke="var(--line-strong)" />}
       <rect x={cx - (it.plan !== undefined ? 14 : 20)} y={y(it.done)} width={it.plan !== undefined ? 28 : 40} height={Math.max(0, H - B - y(it.done))} fill={it.muted ? 'var(--text-muted)' : 'var(--accent)'} />

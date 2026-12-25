@@ -29,6 +29,9 @@ export function App() {
   const [boardId, setBoardId] = useState<string | null>(null)
   const [tabs, setTabs] = useState<WinTab[]>([])
   const [activeTab, setActiveTab] = useState(0)
+  // ширина меню слева: тянется за край, запоминается на этом компьютере
+  const [sideW, setSideW] = useState(() => { try { return Number(localStorage.getItem('kreis.sideW')) || 232 } catch { return 232 } })
+  const setSide = (w: number) => { const v = Math.round(Math.min(400, Math.max(64, w))); setSideW(v); try { localStorage.setItem('kreis.sideW', String(v)) } catch {} }
   const [view, setView] = useState<View>('board')
   const [journal, setJournal] = useState<JOp[]>([])
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
@@ -156,7 +159,12 @@ export function App() {
       </TitleBar>
       {taskTab ? <TaskTab taskId={taskTab.task} onCollapse={() => { const i = tabs.findIndex((t) => t.kind === 'board' && t.id === board.id); setTabs(tabs.filter((_, j) => j !== activeTab)); setActiveTab(i < activeTab ? i : Math.max(0, i - 1)); setPanelTask(taskTab.task) }} /> :
         <div className="body">
-          <aside className="side">
+          <aside className={`side ${sideW < 140 ? 'narrow' : ''}`} style={{ width: sideW }}>
+            <div className="side-grip" title="Потяните, чтобы изменить ширину. Двойной щелчок — как было" onDoubleClick={() => setSide(232)} onMouseDown={(e) => {
+              e.preventDefault(); const x0 = e.clientX, w0 = sideW
+              const mv = (ev: MouseEvent) => setSide(w0 + ev.clientX - x0); const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); document.body.classList.remove('resizing') }
+              document.body.classList.add('resizing'); addEventListener('mousemove', mv); addEventListener('mouseup', up)
+            }} />
             {(['backlog', 'board', 'search', 'archive', 'members', 'stats', 'params'] as View[]).map((v, i) =>
               <NavItem key={v} n={'0' + (i + 1)} on={view === v} label={{ backlog: 'Бэклог', board: 'Доска', search: 'Поиск', archive: 'Архив', members: 'Участники', stats: 'Статистика', params: 'Параметры' }[v]}
                 badge={v === 'members' && snap.joinRequests.some((r) => r.board === board.id) ? '●' : v === 'stats' && board.exports.some((e) => e.state === 'pending' && board.myRights === 'full') ? '●' : undefined} onClick={() => ctx.go(v)} />)}

@@ -93,7 +93,7 @@ button.dlv { text-align: left }
 .seg.tall button { min-height: 40px }
 
 /* Nav item 134:60 / Sidebar 135:109 */
-.side { width: 232px; flex: none; background: var(--bg-app); box-shadow: inset -1px 0 0 var(--line-strong); padding-top: 20px; display: flex; flex-direction: column; gap: 6px }
+.side { position: relative; width: 232px; flex: none; overflow: hidden auto; background: var(--bg-app); box-shadow: inset -1px 0 0 var(--line-strong); padding-top: 20px; display: flex; flex-direction: column; gap: 6px }
 .nav { position: relative; display: flex; align-items: center; gap: 16px; min-height: 30px; padding: 0 12px 0 24px; width: 100%; font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase }
 .nav .n { color: var(--text-muted) } .nav .l { color: var(--text-secondary) }
 .nav:hover { background: var(--bg-selected) }
@@ -234,3 +234,8 @@ button.dlv { text-align: left }
 .note-box { background: var(--bg-app); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px }
 .lnk { font: 500 10px/14px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px }
 .err { font: 400 12px/17px var(--sans); color: var(--danger) }
+
+.side-grip { position: absolute; top: 0; right: -3px; bottom: 0; width: 7px; cursor: col-resize; z-index: 5 } .side-grip:hover, body.resizing .side-grip { background: var(--line-strong) }
+body.resizing { cursor: col-resize } body.resizing * { user-select: none }
+.side.narrow .nav { padding: 0 0 0 20px } .side.narrow .nav .l { display: none } .side.narrow .nav .badge { position: absolute; right: 6px }
+.nav .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }

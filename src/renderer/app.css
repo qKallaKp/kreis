@@ -5,12 +5,13 @@
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative }
 .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative }
 .scroll-content { flex: 1; min-height: 0; overflow: auto }
-.content { padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 24px; max-width: 1060px }
+.content { padding: 12px 24px 32px; display: flex; flex-direction: column; gap: 24px }
 .shead .search { min-height: 32px; width: 220px }
 .wtab-add { width: 32px; height: 40px; flex: none; font: 400 16px/20px var(--sans); color: var(--text-muted) } .wtab-add:hover { color: var(--text-primary) }
 
 /* доска */
-.cols { flex: 1; min-height: 0; display: flex; overflow-x: auto; padding-left: 16px }
+.cols { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; padding-left: 16px }
+.cols::-webkit-scrollbar { height: 12px } .cols::-webkit-scrollbar-thumb { background: var(--line-strong); border: 3px solid var(--bg-app) } .cols::-webkit-scrollbar-thumb:hover { background: var(--text-muted) }
 .col:first-child { box-shadow: inset 1px 0 0 var(--line-grid), inset -1px 0 0 var(--line-grid) }
 .col { width: 336px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 0; box-shadow: inset -1px 0 0 var(--line-grid); min-height: 0 }
 .col .colhead { padding: 6px 0 }
@@ -142,3 +143,6 @@
 .sp-row { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 28px } button.sp-row:hover { background: var(--bg-app) }
 .sp-line { height: 1px; background: var(--line-grid) }
 .away-row { display: flex; gap: 16px; align-items: baseline; text-align: left; padding: 2px 0 } .away-row .t-body-s { width: 44px; flex: none }
+/* пустые состояния — по центру свободного места экрана */
+.scroll-content > .content { min-height: 100% }
+.content > .empty { margin: auto }

@@ -6,7 +6,7 @@ theme = sys.argv[4] if len(sys.argv) > 4 else 'light'
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-        pg = await b.new_page(viewport={'width':1280,'height':800})
+        pg = await b.new_page(viewport={'width':int(__import__('os').environ.get('W','1280')),'height':int(__import__('os').environ.get('H','800'))})
         pg.on('pageerror', lambda e: print('PAGEERR', e))
         await pg.goto(f'http://localhost:5199/?i={inst}'); await pg.wait_for_timeout(1500)
         if theme == 'dark': await pg.evaluate("document.documentElement.dataset.theme='dark'")

@@ -139,7 +139,12 @@ export function BoardView({ panelTask, setPanelTask }: { panelTask: string | nul
         {activeMembers(b).filter((m) => !m.me).concat(activeMembers(b).filter((m) => m.me)).map((m) => <button key={m.peer} className={`mi ${mode.kind === 'member' && mode.peer === m.peer ? 'on' : ''}`} onClick={() => { setMode(m.me ? { kind: 'mine' } : { kind: 'member', peer: m.peer }); setMemberRect(null); pop.close() }}><Avatar m={m} /><span className="lbl">{m.name}{m.me ? ' (вы)' : ''}</span></button>)}
       </Popover>}
     </Popover>}
-    <div className="cols" onDragOver={(e) => e.preventDefault()}>
+    <div className="cols" onDragOver={(e) => { e.preventDefault(); const el = e.currentTarget, r = el.getBoundingClientRect(); if (e.clientX > r.right - 60) el.scrollLeft += 18; else if (e.clientX < r.left + 60) el.scrollLeft -= 18 }}
+      onWheel={(e) => { // колесо над доской: если список колонки не прокручивается в эту сторону — листаем колонки вбок
+        const el = e.currentTarget; if (el.scrollWidth <= el.clientWidth || e.shiftKey) return
+        const list = (e.target as HTMLElement).closest('.col-list') as HTMLElement | null
+        const canV = list && (e.deltaY > 0 ? list.scrollTop + list.clientHeight < list.scrollHeight - 1 : list.scrollTop > 0)
+        if (!canV && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY }}>
       {mode.kind === 'everything' && <section className="col">
         <ColumnHeader title="Бэклог" count={backlog.length} />
         {backlog.slice(0, 6).map((t) => <TaskCard key={t.id} b={b} t={t} onOpen={() => setPanelTask(t.id)} onDragStart={() => setDrag(t.id)} onDragEnd={() => { setDrag(null); setOver(null) }} dragging={drag === t.id} />)}
