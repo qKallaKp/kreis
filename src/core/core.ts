@@ -78,6 +78,7 @@ export class Core extends EventEmitter {
   log: { ts: number; level: string; msg: string }[] = []
   discovered = new Map<string, { addrs: string[]; ts: number }>()
   joinRequests = new Map<string, JoinRequest & { resolve: (ok: boolean) => void }>()
+  private joinTries = new Map<string, number[]>()
   closedBoards: { id: string; name: string; reason: string }[] = []
   private timers: any[] = []
   private lastNote = new Map<string, number>()
@@ -325,14 +326,17 @@ export class Core extends EventEmitter {
         const stream = await this.node.dialProtocol(t.addr, JOIN, { signal: AbortSignal.timeout(5000) })
         step({ stage: 'connected', who: t.label })
         const lp = lpStream(stream, { maxDataLength: 64 * 1024 * 1024 })
-        await lp.write(enc.encode(JSON.stringify({ hash, code: normCode(code), name: this.name, host: hostname(), addrs: this.myAddrs() })))
+        // шаг 1: только отпечаток кода — сам код получит лишь тот, у кого такое приглашение действительно есть
+        await lp.write(enc.encode(JSON.stringify({ hash, name: this.name, host: hostname(), addrs: this.myAddrs() })))
         let res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15000) })).subarray()))
+        if (res.needCode) { await lp.write(enc.encode(JSON.stringify({ code: normCode(code) }))); res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15000) })).subarray())) }
         if (res.pending) { step({ stage: 'waiting', who: res.who, board: res.boardName }); res = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(15 * 60_000) })).subarray())) }
         await stream.close().catch(() => {})
         if (!res.ok) {
           tried.push({ addr: t.label, result: res.reason })
           if (res.reason === 'declined') { step({ stage: 'declined', who: res.who }); return { ok: false, reason: 'declined', who: res.who } }
           if (res.reason === 'expired' || res.reason === 'used') { step({ stage: 'failed', reason: 'badCode' }); return { ok: false, reason: 'badCode' } }
+          if (res.reason === 'slow' || res.reason === 'busy') { step({ stage: 'failed', reason: 'slow' }); return { ok: false, reason: 'slow' } }
           continue
         }
         await this.ingest(res.board, res.ops)
@@ -376,6 +380,11 @@ export class Core extends EventEmitter {
     const remote = conn.remotePeer.toString()
     const send = (o: any) => lp.write(enc.encode(JSON.stringify(o)))
     const end = async (o: any) => { await send(o); await stream.close().catch(() => {}) }
+    // не больше 5 попыток в минуту и одного ожидающего запроса с компьютера, не больше 3 запросов всего
+    const now = Date.now(), tries = (this.joinTries.get(remote) || []).filter((x) => now - x < 60_000); tries.push(now); this.joinTries.set(remote, tries)
+    if (tries.length > 5) return end({ ok: false, reason: 'slow' })
+    const waiting = [...this.joinRequests.values()]
+    if (waiting.some((r) => r.peer === remote) || waiting.length >= 3) return end({ ok: false, reason: 'busy' })
     let boardId = '', inv: any = null
     for (const id of this.boards.keys()) { const st = this.state(id); const i = st?.invites.find((x) => x.hash === req.hash); if (i && st?.members[this.peerId] && !st.members[this.peerId].removed) { boardId = id; inv = i; break } }
     if (!inv) return end({ ok: false, reason: 'nocode' })
@@ -385,6 +394,11 @@ export class Core extends EventEmitter {
       if (inv.used || inv.declined) return end({ ok: false, reason: 'used' })
       if (inv.exp < Date.now()) return end({ ok: false, reason: 'expired' })
       if (st.members[this.peerId].rights !== 'full' && inv.by !== this.peerId) return end({ ok: false, reason: 'nocode' })
+      // шаг 2: просим сам код и сверяем с отпечатком
+      await send({ needCode: true })
+      const r2 = JSON.parse(dec.decode((await lp.read({ signal: AbortSignal.timeout(10000) })).subarray()))
+      if (typeof r2.code !== 'string' || codeHash(r2.code) !== inv.hash) return end({ ok: false, reason: 'nocode' })
+      req.code = r2.code
       const id = randomUUID()
       await send({ pending: true, who: this.name, boardName: st.name })
       const ok = await new Promise<boolean>((resolve) => {
@@ -411,15 +425,17 @@ export class Core extends EventEmitter {
     const rec0 = this.boards.get(msg.board)
     const end = async (o: any) => { await lp.write(enc.encode(JSON.stringify(o))); await stream.close().catch(() => {}) }
     if (!rec0) return end({ ok: false, error: 'нет такой доски' })
-    const incoming = (msg.ops || []).filter((o: Op) => o.board === msg.board && !rec0.ops.has(o.id))
+    // права собеседника решаем только по правкам с верной подписью: иначе чужой подделал бы «меня добавили» и получил доску
+    const incoming: Op[] = []
+    for (const o of (Array.isArray(msg.ops) ? msg.ops : []) as Op[]) if (o && o.board === msg.board && !rec0.ops.has(o.id) && (await this.verify(o))) incoming.push(o)
     const st = deriveState([...rec0.ops.values(), ...incoming])
     if (!st || !st.members[this.peerId]) {
-      if (rec0.broken && !st) { await this.ingest(msg.board, msg.ops || []); return end({ ok: true, vv: rec0.vv, known: {}, ops: [], addrs: {} }) }
+      if (rec0.broken && !st) { await this.ingest(msg.board, incoming); return end({ ok: true, vv: rec0.vv, known: {}, ops: [], addrs: {} }) }
       return end({ ok: false, error: 'нет такой доски' })
     }
     if (!st.members[remote]) return end({ ok: false, error: 'не участник' })
     if (st.members[remote].removed) { await this.ingest(msg.board, incoming.filter((o: Op) => o.type === 'member.remove')); const rm = [...rec0.ops.values()].filter((o) => o.type === 'board.create' || o.type === 'member.add' || o.type === 'member.remove'); return end({ ok: false, removed: true, ops: rm }) }
-    const fresh = await this.ingest(msg.board, msg.ops || [])
+    const fresh = await this.ingest(msg.board, incoming)
     const rec = this.boards.get(msg.board)!
     this.absorbKnown(msg.board, remote, msg.vv, msg.known)
     const missing = [...rec.ops.values()].filter((o) => !covers(msg.vv, o))

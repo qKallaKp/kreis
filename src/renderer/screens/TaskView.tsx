@@ -100,8 +100,16 @@ function BlockDialog({ t, anchor, onClose }: { t: Task; anchor: DOMRect; onClose
 // поле с выпадающим списком внутри задачи
 function useField() { const [st, setSt] = useState<{ k: string; rect: DOMRect } | null>(null); return { k: st?.k, rect: st?.rect, open: (key: string) => (e: React.MouseEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setSt((s) => (s?.k === key ? null : { k: key, rect: r })) }, close: () => setSt(null) } }
 
+// ответ главного процесса на «Открыть ссылку» — объясняем, если открыли не так, как ждали
+async function openLinkSafeImpl(url: string, say: (t: string) => void) {
+  const r = await k.openLink(url).catch(() => null)
+  if (!r) return
+  if (r.how === 'reveal') say(tx("Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Проводнике."))
+  else if (!r.ok) say(r.error === 'missing' ? tx("Файл или папка не найдены") : tx("Такие ссылки Крайс не открывает: только http(s), папки и документы"))
+}
 function TaskBody({ t, wide }: { t: Task; wide?: boolean }) {
-  const { board: b, act, snap, journal } = useApp()
+  const { board: b, act, snap, journal, say } = useApp()
+  const openLinkSafe = (u: string) => openLinkSafeImpl(u, say)
   const f = useField()
   const [tab, setTab] = useState<'comments' | 'history'>('comments')
   const [editDesc, setEditDesc] = useState(false), [desc, setDesc] = useState(t.description)
@@ -147,7 +155,7 @@ function TaskBody({ t, wide }: { t: Task; wide?: boolean }) {
     </div>
     <div className="fgroup" style={{ gap: 8 }}>
       <span className="lbl">{tx("Ссылки")}</span>
-      {t.links.map((l, i) => <LinkRow key={i} text={l.name && l.name !== l.url ? `${l.name} · ${l.url}` : l.url} onOpen={() => k.openLink(l.url)} onRemove={() => set('links', t.links.filter((_, j) => j !== i), t.links)} />)}
+      {t.links.map((l, i) => <LinkRow key={i} text={l.name && l.name !== l.url ? `${l.name} · ${l.url}` : l.url} onOpen={() => openLinkSafe(l.url)} onRemove={() => set('links', t.links.filter((_, j) => j !== i), t.links)} />)}
       {link ? <div className="link-form">
         <div className="fgroup"><span className="t-body-s c-secondary">{tx("Адрес")}</span><Input value={link.url} onChange={(v) => setLink({ ...link, url: v })} autoFocus placeholder={tx("\\\\nas\\папка\\файл или https://…")} /></div>
         <div className="fgroup"><span className="t-body-s c-secondary">{tx("Название")}</span><div className="onb-row" style={{ gap: 8 }}>

@@ -61,7 +61,7 @@
 .ttab-head { display: flex; align-items: flex-end; gap: 24px }
 .tab-title { text-align: left; font: 600 28px/34px var(--sans); color: var(--text-primary) }
 .ttab-cols { display: flex; gap: 32px; align-items: flex-start }
-.ttab-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 24px; max-width: 844px }
+.ttab-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 24px }
 .ttab-side { width: 340px; flex: none; padding: 16px 17px 24px; background: var(--bg-surface); box-shadow: inset 0 0 0 1px var(--line-grid); display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0 }
 .ttab .cmt-input { position: static }
 

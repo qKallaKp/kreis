@@ -152,6 +152,7 @@ function Joining({ code, manual, onDone, onNewCode, onCancel, onManual, onOther 
   useEffect(() => { if (res && !res.ok) k.diagnostics().then(setDiag) }, [res])
   const who = st.who && !/^компьютер|^\d/.test(st.who) ? st.who : tx("коллеги")
   const named = who !== tx("коллеги")
+  if (res && !res.ok && res.reason === 'slow') return <JoinCode onBack={onCancel} onNext={() => onNewCode()} initialError={tx("Слишком много попыток входа подряд. Подождите минуту и попробуйте снова.")} />
   if (res && !res.ok && res.reason === 'badCode') return <JoinCode onBack={onCancel} onNext={() => onNewCode()} initialError={tx("Код устарел, уже использован или набран с ошибкой: он действует 24 часа и только для одного человека. Попросите новый.")} />
   const stages = ['found', 'connected', 'waiting', 'done']
   const reached = (s: string) => stages.indexOf(st.stage) >= stages.indexOf(s) || res?.ok

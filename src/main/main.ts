@@ -2,7 +2,8 @@
 import { app, BrowserWindow, ipcMain, dialog, clipboard, shell, Tray, Menu, nativeImage, Notification, nativeTheme } from 'electron'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { writeFileSync, readFileSync, existsSync, statSync } from 'node:fs'
+import { classifyTarget } from './links.js'
 import { execFile } from 'node:child_process'
 import { Core } from '../core/core.js'
 import { autoUpdater } from 'electron-updater'
@@ -74,7 +75,10 @@ async function boot() {
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, sandbox: true },
   })
   win.once('ready-to-show', () => win!.show())
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' } })
+  // окно не открывает новые окна и никуда не переходит: иначе перетащенный HTML-файл получил бы доступ к Крайсу
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' } })
+  win.webContents.on('will-navigate', (e, url) => { if (url !== win!.webContents.getURL()) e.preventDefault() })
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault())
   win.on('close', (e) => { if (quitting) return; e.preventDefault(); send('kreis:closeRequest') })
   win.on('maximize', () => send('kreis:maximized', true)); win.on('unmaximize', () => send('kreis:maximized', false))
   nativeTheme.on('updated', () => send('kreis:theme', nativeTheme.shouldUseDarkColors ? 'dark' : 'light'))
@@ -111,7 +115,12 @@ h('refetchBoard', (b: string) => core.refetchBoard(b))
 h('dropBoard', (b: string) => core.dropBoard(b))
 h('dismissClosed', (id: string) => { core.closedBoards = core.closedBoards.filter((c) => c.id !== id); changed() })
 h('copy', (t: string) => clipboard.writeText(t))
-h('openLink', (url: string) => { const u = String(url).trim(); if (/^(\\\\|[a-zA-Z]:\\)/.test(u)) return shell.openPath(u); return shell.openExternal(/^[a-z]+:\/\//i.test(u) ? u : 'https://' + u) })
+// ссылки из задач — через проверку (src/main/links.ts): программы и чужие схемы не запускаем
+h('openLink', (url: string) => {
+  const r = classifyTarget(url, (p) => { try { return statSync(p).isDirectory() ? 'dir' : 'file' } catch { return null } })
+  if (r.action === 'web') shell.openExternal(r.target!); else if (r.action === 'open') shell.openPath(r.target!); else if (r.action === 'reveal') shell.showItemInFolder(r.target!)
+  return { ok: r.action !== 'refuse', how: r.action === 'refuse' ? undefined : r.action, error: r.error }
+})
 h('saveText', async (name: string, content: string, ext = 'txt') => {
   const r = await dialog.showSaveDialog(win!, { defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
   if (r.canceled || !r.filePath) return null; writeFileSync(r.filePath, content, 'utf8'); return r.filePath
@@ -119,7 +128,7 @@ h('saveText', async (name: string, content: string, ext = 'txt') => {
 h('savePdf', async (name: string, html: string) => {
   const r = await dialog.showSaveDialog(win!, { defaultPath: name, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
   if (r.canceled || !r.filePath) return null
-  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, offscreen: true } })
+  const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true, offscreen: true, javascript: false, contextIsolation: true } })
   await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html))
   const pdf = await w.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 } })
   w.destroy(); writeFileSync(r.filePath, pdf); return r.filePath

@@ -1,5 +1,6 @@
 // Три узла на одном компьютере: вход по коду с подтверждением, доставка, ретрансляция, конфликт, исключение, шифрование.
-import { Core } from '../src/core/core.js'
+import { Core, codeHash } from '../src/core/core.js'
+import { classifyTarget } from '../src/main/links.js'
 import { rmSync, readFileSync, readdirSync } from 'node:fs'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const ok = (c: any, m: string) => { if (!c) { console.error('FAIL', m); process.exitCode = 1 } else console.log('ok  ', m) }
@@ -82,6 +83,45 @@ ok(await until(() => !C2.boards.has(bid)), 'данные доски удален
   await A2.act(sb, 'sprint.finish', { id: 'sp1', carry: 'backlog' })
   const s1 = (A2.snapshot().boards.find((b: any) => b.id === sb) as any).sprints.find((s: any) => s.id === 'sp1')
   ok(s1.taskIds?.length === 2 && s1.doneTasks === 1 && s1.carried === 1, 'итоги спринта: 1 из 2, одна перенесена')
+}
+// --- безопасность ---
+// ссылки из задач: программы не запускаются, чужие схемы не открываются
+{
+  const kind = (p: string) => (p.endsWith('\\папка') ? 'dir' : 'file') as any
+  ok(classifyTarget('https://example.com', kind).action === 'web', 'ссылка https открывается в браузере')
+  ok(classifyTarget('example.com/x', kind).target === 'https://example.com/x', 'адрес без схемы — как https')
+  ok(classifyTarget('\\\\nas\\папка', kind).action === 'open', 'сетевая папка открывается')
+  ok(classifyTarget('\\\\nas\\план.pdf', kind).action === 'open', 'документ открывается')
+  ok(classifyTarget('\\\\evil\\share\\virus.exe', kind).action === 'reveal', 'программа по сетевому пути не запускается — только показ в Проводнике')
+  ok(classifyTarget('C:\\Users\\x\\run.bat', kind).action === 'reveal', 'скрипт не запускается')
+  ok(classifyTarget('file:///C:/Windows/System32/calc.exe', kind).action === 'reveal', 'file:// на программу не запускается')
+  ok(classifyTarget('ms-msdt:/id PCWDiagnostic', kind).action === 'refuse', 'схема ms-msdt: отклонена')
+  ok(classifyTarget('search-ms:query=x', kind).action === 'refuse', 'схема search-ms: отклонена')
+  ok(classifyTarget('javascript:alert(1)', kind).action === 'refuse', 'схема javascript: отклонена')
+}
+// участник с обычными правами не может сам вписать компьютер по чужому приглашению
+{
+  const code = await A2.createInvite(bid, 'full')
+  await A2.syncPeer(B2.peerId).catch(() => {})
+  ok(await until(() => !!(B2 as any).state(bid).invites.some((i: any) => i.hash === codeHash(code))), 'Маша видит отпечаток приглашения')
+  const fake = C2.peerId.replace(/.$/, (c) => (c === 'a' ? 'b' : 'a'))
+  await (B2 as any).commit(bid, 'member.add', { peer: fake, name: 'Второй компьютер Маши', invite: codeHash(code) })
+  ok(!(B2 as any).state(bid).members[fake], 'обычные права: вписать по отпечатку приглашения нельзя')
+}
+// чужой компьютер с поддельной правкой «меня добавили» доску не получает
+{
+  const D = mk('d', 47205); await D.setup('Чужой', 'пароль-4'); await wait(300)
+  const recD = (D as any).newRec(bid)
+  await (D as any).commit(bid, 'board.create', { name: 'x', ownerName: 'Чужой', columns: [] })
+  await (D as any).commit(bid, 'member.add', { peer: A2.peerId, name: 'A' })
+  const forged = { id: `${A2.peerId}:999999`, board: bid, author: A2.peerId, seq: 999999, ts: Date.now(), type: 'member.add', data: { peer: D.peerId, name: 'Чужой' }, sig: 'AAAA' }
+  recD.ops.set(forged.id, forged)
+  recD.addrs[A2.peerId] = A2.myAddrs()
+  await D.syncPeer(A2.peerId, bid).catch(() => {}); await wait(500)
+  const got = [...(D as any).boards.get(bid).ops.values()].filter((o: any) => o.author === A2.peerId && o.id !== forged.id).length
+  ok(got === 0, 'поддельная правка не открыла доску чужому компьютеру')
+  ok(!(A2 as any).state(bid).members[D.peerId], 'чужой не стал участником')
+  await D.stop()
 }
 await A2.stop(); await B2.stop(); await C2.stop()
 console.log(process.exitCode ? 'ЕСТЬ ОШИБКИ' : 'ВСЁ ПРОШЛО')

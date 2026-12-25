@@ -145,7 +145,10 @@ export function deriveState(input: Op[]): BoardState | null {
       case 'member.add': {
         const inv = d.invite ? st.invites.find((i) => i.hash === d.invite) : null
         if (!full && !inv) break
-        if (inv && (inv.used || inv.exp < op.ts)) break
+        if (inv && (inv.used || inv.declined || inv.exp < op.ts)) break
+        // по приглашению впускает только тот, кто его создал, или участник с полными правами:
+        // иначе любой участник, видя отпечаток приглашения в истории, вписал бы себе второй компьютер без «Впустить»
+        if (inv && !full && inv.by !== op.author) break
         if (inv) inv.used = d.peer
         const prev = st.members[d.peer]
         st.members[d.peer] = { peer: d.peer, name: String(d.name || 'Без имени').slice(0, 40), color: prev?.color || nextColor(), rights: inv?.rights || d.rights || 'normal', addedBy: op.author, ts: op.ts }
