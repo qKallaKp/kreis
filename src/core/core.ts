@@ -24,7 +24,7 @@ const JOIN = '/kreis/join/1.0.0'
 const DEFAULT_PORT = 47120
 const enc = new TextEncoder(), dec = new TextDecoder()
 
-export interface CoreOptions { dataDir: string; port?: number; mdns?: boolean; appVersion?: string }
+export interface CoreOptions { dataDir: string; port?: number; mdns?: boolean; appVersion?: string; quietMs?: number }
 
 interface BoardRec { ops: Map<string, Op>; vv: VV; known: Record<string, VV>; addrs: Record<string, string[]>; lastSync: Record<string, number> }
 
@@ -55,7 +55,7 @@ export class Core extends EventEmitter {
   private lastNote = new Map<string, number>()
   note(level: 'info' | 'warn' | 'error', msg: string) {
     // одинаковые предупреждения не чаще раза в минуту
-    if (level !== 'info') { const t = this.lastNote.get(msg) || 0; if (Date.now() - t < 60000) return; this.lastNote.set(msg, Date.now()) }
+    if (level !== 'info') { const t = this.lastNote.get(msg) || 0; if (Date.now() - t < (this.opts.quietMs ?? 60000)) return; this.lastNote.set(msg, Date.now()) }
     this.log.push({ ts: Date.now(), level, msg })
     if (this.log.length > 500) this.log.shift()
     this.emit('log')
@@ -367,7 +367,7 @@ export class Core extends EventEmitter {
         this.absorbKnown(boardId, peer, res.vv, res.known); this.mergeAddrs(boardId, res.addrs)
         rec.lastSync[peer] = Date.now(); this.saveMeta(boardId); this.emit('change')
         if (fresh.length) this.pushAll(boardId, peer).catch(() => {})
-      } catch (e: any) { this.note('warn', `синхронизация с ${this.label(peer)} не прошла: ${this.explain(e)}`) }
+      } catch (e: any) { this.note('warn', `синхронизация с ${this.label(peer)} не прошла: ${this.explain(e)} [${e?.name}: ${String(e?.message).slice(0, 160)}${e?.errors ? ' / ' + e.errors.map((x: any) => x.message).join('; ').slice(0, 200) : ''}]`) }
     }
   }
 
@@ -379,9 +379,12 @@ export class Core extends EventEmitter {
   private async openSync(boardId: string, peer: string) {
     if (this.online(peer)) return this.node.dialProtocol(peerIdFromString(peer), SYNC, { signal: AbortSignal.timeout(6000) })
     const targets = this.dialTargets(boardId, peer); if (!targets.length) throw new Error('адрес неизвестен')
-    let last: any
-    for (const t of targets) { try { return await this.node.dialProtocol(t, SYNC, { signal: AbortSignal.timeout(5000) }) } catch (e) { last = e } }
-    throw last
+    // кладём все известные адреса в книгу libp2p и набираем по id: он перепробует их сам
+    const pid = peerIdFromString(peer)
+    await this.node.peerStore.merge(pid, { multiaddrs: targets.map((t) => t.decapsulateCode(421)) }).catch(() => {})
+    // force: не присоединяться к старой зависшей попытке набора, если узел только что перезапустился
+    try { return await this.node.dialProtocol(pid, SYNC, { signal: AbortSignal.timeout(8000), force: true } as any) }
+    catch { await new Promise((r) => setTimeout(r, 800)); return this.node.dialProtocol(pid, SYNC, { signal: AbortSignal.timeout(8000), force: true } as any) }
   }
 
   async pushAll(boardId: string, except?: string) {
