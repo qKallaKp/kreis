@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { Core } from '../core/core.js'
+import electronUpdater from 'electron-updater'
+const { autoUpdater } = electronUpdater
 
 const here = dirname(fileURLToPath(import.meta.url))
 const profile = process.argv.find((a) => a.startsWith('--profile='))?.split('=')[1]
@@ -44,8 +46,8 @@ function makeTray(rebuild = false) {
 }
 
 // личные настройки этого компьютера (тема, язык) — не уходят коллегам
-type Settings = { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en' }
-let settings: Settings = { theme: 'system', lang: 'ru' }
+type Settings = { theme: 'system' | 'light' | 'dark'; lang: 'ru' | 'en'; autoCheck: boolean }
+let settings: Settings = { theme: 'system', lang: 'ru', autoCheck: true }
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 function loadSettings() {
   settings.lang = app.getLocale().toLowerCase().startsWith('ru') ? 'ru' : 'en'
@@ -57,6 +59,7 @@ const M = (ru: string, en: string) => (settings.lang === 'en' ? en : ru)
 
 async function boot() {
   loadSettings()
+  scheduleChecks()
   core = new Core({ dataDir: join(app.getPath('userData'), 'kreis'), port: profile ? 0 : undefined, appVersion: app.getVersion() })
   core.on('change', changed)
   core.on('log', () => send('kreis:log'))
@@ -143,9 +146,44 @@ h('netProfile', () => new Promise((resolve) => {
 h('openNetworkSettings', () => shell.openExternal('ms-settings:network-status'))
 h('theme', () => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'))
 h('settings', () => settings)
+
+// ---------- обновления с GitHub: проверяем сами, но скачиваем и ставим только по согласию пользователя ----------
+type UpdState = { state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'; current: string; version?: string; notes?: string; percent?: number; error?: string; onQuit?: boolean; checkedAt?: number }
+let upd: UpdState = { state: 'idle', current: app.getVersion() }
+const setUpd = (p: Partial<UpdState>) => { upd = { ...upd, ...p }; send('kreis:update', upd) }
+autoUpdater.autoDownload = false            // ничего не качаем без «Скачать»
+autoUpdater.autoInstallOnAppQuit = false    // и не ставим без «Установить»
+autoUpdater.on('checking-for-update', () => setUpd({ state: 'checking', error: undefined }))
+autoUpdater.on('update-not-available', () => setUpd({ state: 'none', checkedAt: Date.now() }))
+autoUpdater.on('update-available', (i: any) => setUpd({ state: 'available', version: i.version, notes: typeof i.releaseNotes === 'string' ? i.releaseNotes.replace(/<[^>]+>/g, '').trim() : undefined, checkedAt: Date.now() }))
+autoUpdater.on('download-progress', (p: any) => setUpd({ state: 'downloading', percent: Math.round(p.percent) }))
+autoUpdater.on('update-downloaded', (i: any) => setUpd({ state: 'ready', version: i.version, percent: 100 }))
+autoUpdater.on('error', (e: any) => { core?.note('warn', 'обновление: ' + (e?.message || e)); setUpd({ state: upd.state === 'downloading' ? 'error' : upd.version ? upd.state : 'error', error: String(e?.message || e).split('\n')[0] }) })
+async function checkUpdate() {
+  if (!app.isPackaged) { setUpd({ state: 'error', error: M('Обновления работают только в установленной версии', 'Updates only work in the installed app') }); return upd }
+  if (upd.state === 'downloading' || upd.state === 'ready') return upd
+  try { await autoUpdater.checkForUpdates() } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) }
+  return upd
+}
+let checkTimer: any = null
+function scheduleChecks() {
+  clearInterval(checkTimer); checkTimer = null
+  if (!settings.autoCheck || !app.isPackaged) return
+  setTimeout(() => checkUpdate(), 15_000)
+  checkTimer = setInterval(() => checkUpdate(), 6 * 3600_000)
+}
+h('updateState', () => upd)
+h('checkUpdate', () => checkUpdate())
+h('downloadUpdate', async () => { if (upd.state !== 'available' && upd.state !== 'error') return upd; setUpd({ state: 'downloading', percent: 0, error: undefined }); try { await autoUpdater.downloadUpdate() } catch (e: any) { setUpd({ state: 'error', error: String(e?.message || e).split('\n')[0] }) } return upd })
+h('installUpdate', (when: 'now' | 'quit') => {
+  if (upd.state !== 'ready') return upd
+  if (when === 'quit') { autoUpdater.autoInstallOnAppQuit = true; setUpd({ onQuit: true }); return upd }
+  quitting = true; setImmediate(() => autoUpdater.quitAndInstall(false, true)); return upd
+})
 h('setSetting', (key: keyof Settings, value: any) => {
   if (key === 'theme' && ['system', 'light', 'dark'].includes(value)) { settings.theme = value; nativeTheme.themeSource = value }
   if (key === 'lang' && ['ru', 'en'].includes(value)) { settings.lang = value; if (tray) makeTray(true) }
+  if (key === 'autoCheck') { settings.autoCheck = !!value; scheduleChecks() }
   try { writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)) } catch {}
   return settings
 })

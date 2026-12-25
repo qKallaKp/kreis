@@ -17,6 +17,13 @@ jobs:
       - run: npm ci
       - name: Тест синхронизации (три узла)
         run: npm test
+      # каждая сборка — новая версия 0.2.N, иначе обновление в приложении не поймёт, что есть новее
+      - name: Номер версии
+        shell: bash
+        run: |
+          VER="0.2.${{ github.run_number }}"
+          npm version "$VER" --no-git-tag-version --allow-same-version
+          echo "VER=$VER" >> "$GITHUB_ENV"
       - name: Установщик
         run: npm run dist
         env:
@@ -24,15 +31,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Kreis-Setup
-          path: release/*.exe
+          path: |
+            release/*.exe
+            release/latest.yml
+      # релиз «latest»: установщик + latest.yml (по нему приложение узнаёт о новой версии) + blockmap
       - name: Обновить релиз «latest»
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Крайс — последняя сборка
-          prerelease: true
-          make_latest: false
-          files: release/*.exe
-          body: |
-            Сборка из коммита ${{ github.sha }}.
-            Скачайте Kreis-Setup-*.exe, установите на оба компьютера и следуйте инструкции в README.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Крайс $VER · коммит ${GITHUB_SHA:0:7}. Скачайте Kreis-Setup.exe и установите поверх прежней версии — данные сохранятся. Дальше Крайс сам предложит обновиться."
+          gh release view latest >/dev/null 2>&1 || gh release create latest --prerelease --title "Крайс — последняя сборка" --notes "$NOTES"
+          gh release upload latest release/Kreis-Setup.exe release/Kreis-Setup.exe.blockmap release/latest.yml --clobber
+          for a in $(gh release view latest --json assets -q '.assets[].name'); do
+            case "$a" in Kreis-Setup.exe|Kreis-Setup.exe.blockmap|latest.yml) ;; *) gh release delete-asset latest "$a" -y ;; esac
+          done
+          gh release edit latest --title "Крайс $VER" --notes "$NOTES"

@@ -1,5 +1,6 @@
 // Оболочка приложения: шапка окна с вкладками, боковое меню, экраны и общие окна
 import { tx } from './i18n'
+import { useUpdate, UpdateChip, UpdateOffer, UpdateDialog } from './screens/Update'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { SyncStatus, NavItem, Toast, Dialog, Button, Avatar, Delivery, Popover, IconButton } from './ds/ds'
 import { k, type Snap, type Board, type JOp, ago, instr, nameOf, summaryText, activeMembers, member, plural } from './lib'
@@ -32,6 +33,8 @@ export function App() {
   const [boardId, setBoardId] = useState<string | null>(null)
   const [tabs, setTabs] = useState<WinTab[]>([])
   const [activeTab, setActiveTab] = useState(0)
+  const upd = useUpdate(), [updOpen, setUpdOpen] = useState(false)
+  useEffect(() => { const f = () => setUpdOpen(true); addEventListener('kreis:openUpdate', f); return () => removeEventListener('kreis:openUpdate', f) }, [])
   // ширина меню слева: тянется за край, запоминается на этом компьютере
   const [sideW, setSideW] = useState(() => { try { return Number(localStorage.getItem('kreis.sideW')) || 232 } catch { return 232 } })
   const setSide = (w: number) => { const v = Math.round(Math.min(400, Math.max(64, w))); setSideW(v); try { localStorage.setItem('kreis.sideW', String(v)) } catch {} }
@@ -149,7 +152,7 @@ export function App() {
 
   return <AppCtx.Provider value={ctx}>
     <div className="app">
-      <TitleBar path={tx("Крайс")} maximized={maximized} sync={<SyncStatus state={sync.s} text={sync.t} onClick={() => setSyncPop(syncPop ? null : (document.querySelector('.titlebar .sync') as HTMLElement).getBoundingClientRect())} />}>
+      <TitleBar path={tx("Крайс")} maximized={maximized} sync={<><UpdateChip u={upd} onClick={() => setUpdOpen(true)} /><SyncStatus state={sync.s} text={sync.t} onClick={() => setSyncPop(syncPop ? null : (document.querySelector('.titlebar .sync') as HTMLElement).getBoundingClientRect())} /></>}>
         {tabs.map((t, i) => {
           const b = snap.boards.find((x) => x.id === (t.kind === 'board' ? t.id : t.board)); if (!b) return null
           const task = t.kind === 'task' ? b.tasks.find((x) => x.id === t.task) : null
@@ -187,6 +190,8 @@ export function App() {
       {snap.joinRequests.filter((r) => snap.boards.some((b) => b.id === r.board)).slice(0, 1).map((r) => <JoinRequestDialog key={r.id} r={r} />)}
       {view !== 'stats' && <ExportApprovals />}
       {dialog === 'invite' && <InviteDialog onClose={() => setDialog(null)} />}
+      {!updOpen && <UpdateOffer u={upd} onOpen={() => setUpdOpen(true)} />}
+      {updOpen && upd && upd.state !== 'idle' && upd.state !== 'checking' && upd.state !== 'none' && <UpdateDialog u={upd} pending={snap.boards.reduce((n, b) => n + (b.pendingMine || 0), 0)} onClose={() => setUpdOpen(false)} />}
       {dialog === 'newBoard' && <NewBoardDialog onClose={() => setDialog(null)} onDone={(id) => { setDialog(null); setBoardId(id); setView('board') }} />}
       {dialog === 'close' && <CloseDialog onClose={() => setDialog(null)} />}
       {dialog === 'away' && away && <AwayDialog ops={away.ops} onClose={() => setDialog(null)} />}

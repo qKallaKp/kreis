@@ -1,6 +1,6 @@
 {
   "name": "kreis",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Крайс — доска задач без сервера для локальной сети",
   "main": "dist/main.mjs",
   "scripts": {
@@ -34,6 +34,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^33.4.11",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "esbuild": "^0.28.2",
     "it-length-prefixed": "^11.0.1",
     "it-pipe": "^3.0.1",
@@ -64,7 +65,7 @@
           ]
         }
       ],
-      "artifactName": "Kreis-Setup-${version}.${ext}",
+      "artifactName": "Kreis-Setup.${ext}",
       "icon": "build/icon.ico"
     },
     "nsis": {
@@ -74,6 +75,12 @@
       "include": "build/installer.nsh",
       "shortcutName": "Крайс",
       "createDesktopShortcut": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/qKallaKp/kreis/releases/download/latest"
+      }
+    ]
   }
 }

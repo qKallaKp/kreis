@@ -1,5 +1,6 @@
 // E5–E10, E17–E20, F4, F19–F21 · Параметры доски
 import { tx, getLang } from '../i18n'
+import { UpdateSettings } from './Update'
 import React, { useState } from 'react'
 import { Button, Input, ChoiceCard, Toggle, Dialog, LabelRow, Popover, Radio, Tag, tagVar, Segment } from '../ds/ds'
 import { useApp } from '../App'
@@ -135,16 +136,17 @@ function DeleteColumn({ b, id, onClose }: { b: Board; id: string; onClose: () =>
 
 // личные настройки: живут только на этом компьютере и коллегам не уходят
 function LocalSettings() {
-  const [st, setSt] = useState<{ theme: string; lang: string } | null>(null)
+  const [st, setSt] = useState<{ theme: string; lang: string; autoCheck?: boolean } | null>(null)
   React.useEffect(() => { k.settings().then(setSt) }, [])
   if (!st) return null
   const setTheme = async (v: string) => { const n = await k.setSetting('theme', v); setSt(n); const t = await k.theme(); document.documentElement.dataset.theme = t }
   const setLanguage = async (v: string) => { if (v === getLang()) return; await k.setSetting('lang', v); location.reload() }
   return <div className="box local-set">
-    <div className="onb-col" style={{ gap: 2 }}><b className="t-task">{tx("Этот компьютер")}</b><span className="t-body-s c-secondary">{tx("Тема и язык меняются только у вас — коллегам не уходят.")}</span></div>
+    <div className="onb-col" style={{ gap: 2 }}><b className="t-task">{tx("Этот компьютер")}</b><span className="t-body-s c-secondary">{tx("Тема, язык и обновления — только для вас, коллегам не уходят.")}</span></div>
     <div className="fgroup"><span className="t-body-s c-secondary">{tx("Тема")}</span>
       <Segment tall value={st.theme} onChange={setTheme} items={[{ v: 'system', label: tx("Как в Windows") }, { v: 'light', label: tx("Светлая") }, { v: 'dark', label: tx("Тёмная") }]} /></div>
     <div className="fgroup"><span className="t-body-s c-secondary">{tx("Язык интерфейса")}</span>
       <Segment tall value={getLang()} onChange={setLanguage} items={[{ v: 'ru', label: 'Русский' }, { v: 'en', label: 'English' }]} /></div>
+    <UpdateSettings autoCheck={st.autoCheck !== false} onAutoCheck={async (v) => setSt(await k.setSetting('autoCheck', v))} onOpen={() => dispatchEvent(new Event('kreis:openUpdate'))} />
   </div>
 }
