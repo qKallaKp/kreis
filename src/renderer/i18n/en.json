@@ -889,5 +889,13 @@
  "Когда файл скачается: выйдите из Крайса, откройте Kreis-Mac.dmg и перетащите Крайс в «Программы» → «Заменить». Доски, задачи и пароль останутся на месте.": "When the file is downloaded: quit Kreis, open Kreis-Mac.dmg and drag Kreis to Applications → Replace. Boards, tasks and password stay as they are.",
  "У вас {0}. На Mac Крайс обновляется вручную: скачается файл .dmg — откройте его и перетащите Крайс в «Программы» с заменой. Доски, задачи и пароль останутся на месте.": "You have {0}. On Mac, Kreis updates manually: a .dmg file will download — open it and drag Kreis to Applications, replacing the old one. Boards, tasks and password stay as they are.",
  "Скачать ещё раз": "Download again",
- "Скачать для Mac": "Download for Mac"
+ "Скачать для Mac": "Download for Mac",
+ "Отменить · {0}": "Undo · {0}",
+ "Как в macOS": "Like macOS",
+ "Здесь будут задачи на потом": "Tasks for later will live here",
+ "smb://nas/папка, /Volumes/папка/файл или https://…": "smb://nas/folder, /Volumes/folder/file or https://…",
+ "Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Finder.": "This is a program or script — Kreis doesn't run those from links. The file is shown in Finder.",
+ "Если коллеги не видят этот Mac: Системные настройки → Конфиденциальность и безопасность → Локальная сеть — включите Kreis.": "If colleagues can't see this Mac: System Settings → Privacy & Security → Local Network — turn on Kreis.",
+ "На Mac проверьте ещё: Системные настройки → Конфиденциальность и безопасность → Локальная сеть — Kreis включён.": "On a Mac also check: System Settings → Privacy & Security → Local Network — Kreis is on.",
+ "В черновик спринта {0}": "To sprint {0} draft"
 }

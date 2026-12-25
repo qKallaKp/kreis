@@ -63,7 +63,19 @@ function loadSettings() {
 // строки главного процесса (трей, уведомления, системные окна)
 const M = (ru: string, en: string) => (settings.lang === 'en' ? en : ru)
 
+// Mac: своё меню по-русски. «Отменить» шлём в окно: на доске это отмена действия Крайса, в поле ввода — отмена набора.
+function macMenu() {
+  if (!isMac) return
+  const sep = { type: 'separator' as const }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: app.name, submenu: [{ role: 'about', label: M('О Крайсе', 'About Kreis') }, sep, { role: 'hide', label: M('Скрыть Крайс', 'Hide Kreis') }, { role: 'hideOthers', label: M('Скрыть остальные', 'Hide Others') }, { role: 'unhide', label: M('Показать все', 'Show All') }, sep, { role: 'quit', label: M('Выйти из Крайса', 'Quit Kreis') }] },
+    { label: M('Правка', 'Edit'), submenu: [{ label: M('Отменить', 'Undo'), accelerator: 'CmdOrCtrl+Z', click: () => send('kreis:undo', null) }, { role: 'redo', label: M('Повторить', 'Redo') }, sep, { role: 'cut', label: M('Вырезать', 'Cut') }, { role: 'copy', label: M('Скопировать', 'Copy') }, { role: 'paste', label: M('Вставить', 'Paste') }, { role: 'selectAll', label: M('Выбрать всё', 'Select All') }] },
+    { label: M('Окно', 'Window'), submenu: [{ role: 'minimize', label: M('Свернуть', 'Minimize') }, { role: 'zoom', label: M('Изменить масштаб', 'Zoom') }, sep, { role: 'togglefullscreen', label: M('На весь экран', 'Enter Full Screen') }, sep, { role: 'front', label: M('Все окна — на передний план', 'Bring All to Front') }] },
+  ]))
+}
+
 async function boot() {
+  macMenu()
   loadSettings()
   scheduleChecks()
   core = new Core({ dataDir: join(app.getPath('userData'), 'kreis'), port: profile ? 0 : undefined, appVersion: app.getVersion(), modelVersion: process.env.KREIS_MODEL ? Number(process.env.KREIS_MODEL) : undefined })
@@ -125,8 +137,8 @@ h('dismissClosed', (id: string) => { core.closedBoards = core.closedBoards.filte
 h('copy', (t: string) => clipboard.writeText(t))
 // ссылки из задач — через проверку (src/main/links.ts): программы и чужие схемы не запускаем
 h('openLink', (url: string) => {
-  const r = classifyTarget(url, (p) => { try { return statSync(p).isDirectory() ? 'dir' : 'file' } catch { return null } })
-  if (r.action === 'web') shell.openExternal(r.target!); else if (r.action === 'open') shell.openPath(r.target!); else if (r.action === 'reveal') shell.showItemInFolder(r.target!)
+  const r = classifyTarget(url, (p) => { try { return statSync(p).isDirectory() ? 'dir' : 'file' } catch { return null } }, process.platform, app.getPath('home'))
+  if (r.action === 'web') shell.openExternal(r.target!); else if (r.action === 'open') shell.openPath(r.target!); else if (r.action === 'reveal') shell.showItemInFolder(r.target!); else if (r.action === 'share') shell.openExternal(r.target!)
   return { ok: r.action !== 'refuse', how: r.action === 'refuse' ? undefined : r.action, error: r.error }
 })
 h('saveText', async (name: string, content: string, ext = 'txt') => {

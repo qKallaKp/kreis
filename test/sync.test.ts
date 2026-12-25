@@ -89,15 +89,26 @@ ok(await until(() => !C2.boards.has(bid)), 'данные доски удален
 // ссылки из задач: программы не запускаются, чужие схемы не открываются
 {
   const kind = (p: string) => (p.endsWith('\\папка') ? 'dir' : 'file') as any
-  ok(classifyTarget('https://example.com', kind).action === 'web', 'ссылка https открывается в браузере')
-  ok(classifyTarget('example.com/x', kind).target === 'https://example.com/x', 'адрес без схемы — как https')
-  ok(classifyTarget('\\\\nas\\папка', kind).action === 'open', 'сетевая папка открывается')
-  ok(classifyTarget('\\\\nas\\план.pdf', kind).action === 'open', 'документ открывается')
-  ok(classifyTarget('\\\\evil\\share\\virus.exe', kind).action === 'reveal', 'программа по сетевому пути не запускается — только показ в Проводнике')
-  ok(classifyTarget('C:\\Users\\x\\run.bat', kind).action === 'reveal', 'скрипт не запускается')
-  ok(classifyTarget('file:///C:/Windows/System32/calc.exe', kind).action === 'reveal', 'file:// на программу не запускается')
-  ok(classifyTarget('ms-msdt:/id PCWDiagnostic', kind).action === 'refuse', 'схема ms-msdt: отклонена')
-  ok(classifyTarget('search-ms:query=x', kind).action === 'refuse', 'схема search-ms: отклонена')
+  ok(classifyTarget('https://example.com', kind, 'win32').action === 'web', 'ссылка https открывается в браузере')
+  // Mac (BUG-M4): локальные пути и сетевые папки
+  const mk = (p: string) => (p === '/Volumes/nas/Проект' || p === '/Users/v/Docs' ? 'dir' : p.endsWith('.pdf') || p.endsWith('.app') ? 'file' : null) as any
+  ok(classifyTarget('/Volumes/nas/Проект', mk, 'darwin').action === 'open', 'Mac: папка /Volumes открывается в Finder, а не в браузере')
+  ok(classifyTarget('~/Docs', mk, 'darwin', '/Users/v').target === '/Users/v/Docs', 'Mac: ~ — домашняя папка')
+  ok(classifyTarget('/Volumes/nas/план.pdf', mk, 'darwin').action === 'open', 'Mac: документ открывается')
+  ok(classifyTarget('/Applications/Calc.app', mk, 'darwin').action === 'reveal', 'Mac: программа только показывается')
+  ok(classifyTarget('/нет/такого', mk, 'darwin').error === 'missing', 'Mac: несуществующий путь — «не найдено», не сайт')
+  ok(classifyTarget('smb://nas/Проект', mk, 'darwin').action === 'share', 'Mac: smb:// подключает сетевую папку')
+  ok(classifyTarget('\\\\nas\\Проект', mk, 'darwin').target === 'smb://nas/%D0%9F%D1%80%D0%BE%D0%B5%D0%BA%D1%82', 'Mac: путь Windows \\\\nas\\… переводится в smb://')
+  ok(classifyTarget('smb://nas/Проект', (p) => (p === '\\\\nas\\Проект' ? 'dir' : null), 'win32').action === 'open', 'Windows: smb:// переводится в \\\\nas\\…')
+  ok(classifyTarget('smb://', mk, 'darwin').action === 'refuse', 'пустой smb отклоняется')
+  ok(classifyTarget('example.com/x', kind, 'win32').target === 'https://example.com/x', 'адрес без схемы — как https')
+  ok(classifyTarget('\\\\nas\\папка', kind, 'win32').action === 'open', 'сетевая папка открывается')
+  ok(classifyTarget('\\\\nas\\план.pdf', kind, 'win32').action === 'open', 'документ открывается')
+  ok(classifyTarget('\\\\evil\\share\\virus.exe', kind, 'win32').action === 'reveal', 'программа по сетевому пути не запускается — только показ в Проводнике')
+  ok(classifyTarget('C:\\Users\\x\\run.bat', kind, 'win32').action === 'reveal', 'скрипт не запускается')
+  ok(classifyTarget('file:///C:/Windows/System32/calc.exe', kind, 'win32').action === 'reveal', 'file:// на программу не запускается')
+  ok(classifyTarget('ms-msdt:/id PCWDiagnostic', kind, 'win32').action === 'refuse', 'схема ms-msdt: отклонена')
+  ok(classifyTarget('search-ms:query=x', kind, 'win32').action === 'refuse', 'схема search-ms: отклонена')
   ok(classifyTarget('javascript:alert(1)', kind).action === 'refuse', 'схема javascript: отклонена')
 }
 // участник с обычными правами не может сам вписать компьютер по чужому приглашению

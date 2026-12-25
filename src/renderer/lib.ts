@@ -36,6 +36,14 @@ export const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 export const parseDay = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 export const today = () => isoDay(new Date())
 export const addDays = (s: string, n: number) => { const d = parseDay(s); d.setDate(d.getDate() + n); return isoDay(d) }
+export const daysBetween = (a: string, b: string) => Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86400000)
+export const isMac = () => (window as any).kreis?.platform === 'darwin'
+export const undoKey = () => (isMac() ? '⌘Z' : 'Ctrl+Z')
+// BUG-M10: спринт начали не в день его старта — сдвигаем даты на сегодня, длина та же
+export function startDates(s: { start: string; end: string }) {
+  const t = today(); if (s.start === t) return { start: s.start, end: s.end }
+  return { start: t, end: addDays(t, Math.max(0, daysBetween(s.start, s.end))) }
+}
 export const dayShort = (s: string) => { const d = parseDay(s); return `${d.getDate()} ${MON[d.getMonth()]}` }
 export const dayLong = (s: string) => { const d = parseDay(s); return `${d.getDate()} ${MON_G[d.getMonth()]}` }
 export const dayDot = (s: string) => { const d = parseDay(s); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}` }

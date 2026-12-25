@@ -3,7 +3,7 @@ import { tx } from '../i18n'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, IconButton, FilterChip, Delivery, Select, Input, Avatar, Tag, Tab, LinkRow, HistoryEntry, Popover, MenuItem, PRIO, tagVar } from '../ds/ds'
 import { useApp } from '../App'
-import { type Board, type Task, k, member, nameOf, activeMembers, labelOf, colName, estVal, unitShort, dayShort, dayLong, isLate, finalCol, today, addDays, isoDay, parseDay, monthName, when, ago, taskHistory, time, draftSprint, activeSprint } from '../lib'
+import { type Board, type Task, k, member, nameOf, activeMembers, labelOf, colName, estVal, unitShort, dayShort, dayLong, isLate, finalCol, today, addDays, isoDay, parseDay, monthName, when, ago, taskHistory, time, draftSprint, activeSprint , isMac } from '../lib'
 import { WhoPopup } from './Board'
 
 const PRIO_GLYPH = ['—', '!', '!!', '!!!']
@@ -104,7 +104,7 @@ function useField() { const [st, setSt] = useState<{ k: string; rect: DOMRect } 
 async function openLinkSafeImpl(url: string, say: (t: string) => void) {
   const r = await k.openLink(url).catch(() => null)
   if (!r) return
-  if (r.how === 'reveal') say(tx("Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Проводнике."))
+  if (r.how === 'reveal') say(isMac() ? tx("Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Finder.") : tx("Это программа или скрипт — из ссылок Крайс их не запускает. Файл показан в Проводнике."))
   else if (!r.ok) say(r.error === 'missing' ? tx("Файл или папка не найдены") : tx("Такие ссылки Крайс не открывает: только http(s), папки и документы"))
 }
 function TaskBody({ t, wide }: { t: Task; wide?: boolean }) {
@@ -157,7 +157,7 @@ function TaskBody({ t, wide }: { t: Task; wide?: boolean }) {
       <span className="lbl">{tx("Ссылки")}</span>
       {t.links.map((l, i) => <LinkRow key={i} text={l.name && l.name !== l.url ? `${l.name} · ${l.url}` : l.url} onOpen={() => openLinkSafe(l.url)} onRemove={() => set('links', t.links.filter((_, j) => j !== i), t.links)} />)}
       {link ? <div className="link-form">
-        <div className="fgroup"><span className="t-body-s c-secondary">{tx("Адрес")}</span><Input value={link.url} onChange={(v) => setLink({ ...link, url: v })} autoFocus placeholder={tx("\\\\nas\\папка\\файл или https://…")} /></div>
+        <div className="fgroup"><span className="t-body-s c-secondary">{tx("Адрес")}</span><Input value={link.url} onChange={(v) => setLink({ ...link, url: v })} autoFocus placeholder={isMac() ? tx("smb://nas/папка, /Volumes/папка/файл или https://…") : tx("\\\\nas\\папка\\файл или https://…")} /></div>
         <div className="fgroup"><span className="t-body-s c-secondary">{tx("Название")}</span><div className="onb-row" style={{ gap: 8 }}>
           <Input value={link.name} onChange={(v) => setLink({ ...link, name: v })} placeholder={tx("Понятное имя")} onEnter={() => { if (link.url.trim()) { set('links', [...t.links, { url: link.url.trim(), name: link.name.trim() || link.url.trim() }], t.links); setLink(null) } }} />
           <Button type="Secondary" onClick={() => setLink(null)}>{tx("Отмена")}</Button><Button disabled={!link.url.trim()} onClick={() => { set('links', [...t.links, { url: link.url.trim(), name: link.name.trim() || link.url.trim() }], t.links); setLink(null) }}>{tx("Добавить")}</Button></div></div>
@@ -220,7 +220,9 @@ function TaskHead({ t, onClose, onTab, asTab, onCollapse }: { t: Task; onClose?:
   const statusBtn = t.where === 'board' || t.where === 'done' ? <FilterChip label={colName(b, t.column)} state={status ? 'Open' : 'Default'} onClick={(e) => setStatus((e.currentTarget as HTMLElement).getBoundingClientRect())} /> : null
   const delivery = t.delivery.state !== 'ok' && <Delivery state={t.delivery.state} mark people={people} onClick={(e) => setWho((e.currentTarget as HTMLElement).getBoundingClientRect())} />
   const backlogActs = t.where === 'backlog' && <>{inDraft ? <>{t.assignee !== (window as any).__me && <Button onClick={() => act('task.set', { id: t.id, field: 'assignee', value: (window as any).__me }, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: t.assignee } }], tx("{0}: исполнитель — вы", t.num))}>{tx("Взять себе")}</Button>}
-    <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: null }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: ds!.id } }], tx("{0} убрана из спринта {1}", t.num, ds!.num)); onClose?.() }}>{tx("Убрать из спринта")}</Button></> : b.params.sprints && ds ? <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'sprint', value: ds.id } }]); onClose?.() }}>{tx("Взять себе в спринт")} {ds.num}</Button>
+    <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: null }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: ds!.id } }], tx("{0} убрана из спринта {1}", t.num, ds!.num)); onClose?.() }}>{tx("Убрать из спринта")}</Button></> : b.params.sprints && activeSprint(b) ? <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'where', value: 'board' } }]); onClose?.() }}>{tx("Взять себе в спринт")} {activeSprint(b)!.num}</Button>
+    {ds && <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: ds.id }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: null } }], tx("{0} в спринте {1}", t.num, ds.num)); onClose?.() }}>{tx("В черновик спринта {0}", ds.num)}</Button>}</>
+    : b.params.sprints && ds ? <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'sprint', value: ds.id } }]); onClose?.() }}>{tx("Взять себе в спринт")} {ds.num}</Button>
     <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'sprint', value: ds.id }, [{ type: 'task.set', data: { id: t.id, field: 'sprint', value: null } }], tx("{0} в спринте {1}", t.num, ds.num)); onClose?.() }}>{tx("В спринт")} {ds.num}</Button></> :
     <><Button onClick={async () => { await k.actMany(b.id, [{ type: 'task.set', data: { id: t.id, field: 'assignee', value: (window as any).__me } }, { type: 'task.set', data: { id: t.id, field: 'where', value: 'board' } }]); onClose?.() }}>{tx("Взять себе")}</Button>
       <Button type="Secondary" onClick={async () => { await act('task.set', { id: t.id, field: 'where', value: 'board' }, [{ type: 'task.set', data: { id: t.id, field: 'where', value: 'backlog' } }], tx("{0} на доске", t.num)); onClose?.() }}>{tx("На доску")}</Button></>}</>

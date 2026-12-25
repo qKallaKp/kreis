@@ -156,12 +156,14 @@ function PeopleTable({ cols, rows }: { cols: string[]; rows: any[][] }) {
 function Burndown({ planned, fact, n, todayIdx }: { planned: number; fact: number[]; n: number; todayIdx: number }) {
   const W = 560, H = 230, L = 30, B = 22, max = Math.max(planned, ...fact, 1)
   const x = (i: number) => L + (i / Math.max(1, n - 1)) * (W - L - 10), y = (v: number) => 8 + (1 - v / max) * (H - B - 8)
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(max * p))
+  // целые деления без повторов: 6 → 0,2,4,6; 16 → 0,4,8,12,16
+  const step = Math.max(1, Math.ceil(max / 4)), ticks: number[] = []; for (let t = 0; t <= max; t += step) ticks.push(t)
   return <svg width="100%" viewBox={`0 0 ${W} ${H}`} className="svgchart" style={{ maxHeight: 340 }}>
     {ticks.map((t) => <g key={t}><line x1={L} x2={W - 10} y1={y(t)} y2={y(t)} stroke="var(--bg-selected)" /><text x={L - 6} y={y(t) + 4} textAnchor="end">{t}</text></g>)}
     {Array.from({ length: n }, (_, i) => <text key={i} x={x(i)} y={H - 4} textAnchor="middle">{i + 1}</text>)}
     <line x1={x(0)} y1={y(planned)} x2={x(n - 1)} y2={y(0)} stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="5 4" />
     <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={fact.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+    {fact.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={3} fill="var(--accent)" />)}
     {todayIdx >= 0 && <g><line x1={x(todayIdx)} x2={x(todayIdx)} y1={4} y2={H - B} stroke="var(--text-primary)" /><text x={todayIdx > n * 0.8 ? x(todayIdx) - 4 : x(todayIdx) + 4} textAnchor={todayIdx > n * 0.8 ? 'end' : 'start'} y={14} className="lab">{tx("сегодня")}</text></g>}
   </svg>
 }

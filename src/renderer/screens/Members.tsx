@@ -93,7 +93,7 @@ function Connection() {
           {k.platform === 'win32' && <Button type="Secondary" disabled={busy} onClick={async () => { setBusy(true); const r = await k.fixFirewall(); setBusy(false); say(r.ok ? tx("Брандмауэр больше не мешает Крайсу") : r.error) }}>{tx("Исправить связь")}</Button>}
           <Button type="Ghost" onClick={async () => { const p = await k.saveReport(); if (p) say(tx("Отчёт сохранён: ") + p) }}>{tx("Сохранить отчёт")}</Button>
         </div>
-        <span className="t-body-s c-secondary">{tx("«Исправить связь» разрешает Крайсу входящие соединения в брандмауэре Windows. Понадобятся права администратора.")}</span>
+        <span className="t-body-s c-secondary">{k.platform === 'win32' ? tx("«Исправить связь» разрешает Крайсу входящие соединения в брандмауэре Windows. Понадобятся права администратора.") : tx("Если коллеги не видят этот Mac: Системные настройки → Конфиденциальность и безопасность → Локальная сеть — включите Kreis.")}</span>
       </div>
       <div className="box onb-col" style={{ padding: '14px 16px', gap: 8 }}>
         <b className="t-task">{tx("Видны в сети ·")} {d.discovered.length}</b>

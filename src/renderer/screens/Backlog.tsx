@@ -3,7 +3,7 @@ import { tx } from '../i18n'
 import React, { useMemo, useState } from 'react'
 import { Button, Segment, FilterChip, Input, Tag, Priority, Avatar, Delivery, Popover, Checkbox, Radio, DatePickerField, Dialog, PRIO } from '../ds/ds'
 import { useApp, useMiddleOpen } from '../App'
-import { type Board, type Task, k, member, labelOf, estText, sumEst, dayDot, dayShort, dayLong, datesRange, isLate, activeSprint, draftSprint, backlogTasks, byRank, finalCol, tasksWord, plural, addDays, today, unitShort, estVal, parseDay, isoDay, activeMembers, stripeColor } from '../lib'
+import { type Board, type Task, k, member, labelOf, estText, sumEst, dayDot, dayShort, dayLong, datesRange, isLate, activeSprint, draftSprint, backlogTasks, byRank, finalCol, tasksWord, plural, addDays, today, unitShort, estVal, parseDay, isoDay, activeMembers, stripeColor , startDates } from '../lib'
 import { TaskPanel, Calendar } from './TaskView'
 
 // Строка задачи 178:228
@@ -136,7 +136,7 @@ export function BacklogView({ panelTask, setPanelTask }: { panelTask: string | n
               <b className="t-task">{tx("Спринт")} {ds.num} {tx("· черновик")}{draft.length ? ` · ${tasksWord(draft.length)} · ${draftSum} ${unit}` : ''}</b>
               <DatePickerField text={datesRange(ds.start, ds.end)} open={pop?.k === 'dates'} onClick={(e) => setPop({ k: 'dates', rect: (e.currentTarget as HTMLElement).getBoundingClientRect() })} />
               <span className="grow" />
-              {b.myRights === 'full' && <Button type={draft.length && !as ? 'Primary' : 'Secondary'} disabled={!draft.length || !!as} title={as ? tx("Сначала завершите текущий спринт") : undefined} onClick={async () => { await act('sprint.start', { id: ds.id }, null); await act('sprint.create', { num: ds.num + 1, start: addDays(ds.end, 1), end: addDays(ds.end, b.params.sprintDays) }, null); say(tx("Спринт {0} начат · коллеги получат, когда будут в сети", ds.num)); go('board') }}>{tx("Начать спринт")} {ds.num}</Button>}
+              {b.myRights === 'full' && <Button type={draft.length && !as ? 'Primary' : 'Secondary'} disabled={!draft.length || !!as} title={as ? tx("Сначала завершите текущий спринт") : undefined} onClick={async () => { const sd = startDates(ds); await act('sprint.start', { id: ds.id, ...sd }, null); await act('sprint.create', { num: ds.num + 1, start: addDays(sd.end, 1), end: addDays(sd.end, b.params.sprintDays) }, null); say(tx("Спринт {0} начат · коллеги получат, когда будут в сети", ds.num)); go('board') }}>{tx("Начать спринт")} {ds.num}</Button>}
             </div>
             {draftShown.length || (drag && over?.zone === 'draft') ? <div className="rows">{draftShown.map((t, i) => <React.Fragment key={t.id}>{over?.zone === 'draft' && over.index === i && drag && slot}<TaskRow b={b} t={t} handle onOpen={() => setPanelTask(t.id)} dragging={drag === t.id} onDragStart={() => setDrag(t.id)} onDragEnd={() => { setDrag(null); setOver(null) }} /></React.Fragment>)}{over?.zone === 'draft' && over.index >= draftShown.length && drag && slot}</div>
               : <div className="dropzone">{tx("Перетащите задачи из бэклога или нажмите «В спринт»")}</div>}
@@ -146,7 +146,7 @@ export function BacklogView({ panelTask, setPanelTask }: { panelTask: string | n
         <div className="onb-col" style={{ gap: 8 }}>
           <div className="onb-row" style={{ gap: 24 }}><b className="t-task">{tx("Бэклог ·")} {sprints ? pool.length : `${tasksWord(pool.length)} · ${sumEst(pool, b)} ${unit}`}</b><span className="t-body c-secondary">{tx("Порядок сверху вниз — что важнее")}</span></div>
           <Input value={quick} onChange={setQuick} placeholder={tx("+ Записать задачу: только название и Enter")} onEnter={create} onEscape={() => setQuick('')} hint={quickFocus ? tx("Enter — записать, Esc — отмена") : undefined} onFocus={() => setQuickFocus(true)} onBlur={() => setQuickFocus(false)} style={{ minHeight: 40 }} />
-          {!pool.length && !quick ? <div className="empty"><span className="empty-ico" /><b className="t-title">{tx("Здесь будут будущие задачи")}</b><span className="t-body c-secondary">{tx("Записывайте всё, что нужно сделать потом: только название и Enter. Отсюда задачи уходят")} {sprints ? tx("в спринт") : tx("на доску")}.</span></div> :
+          {!pool.length && !quick ? <div className="empty"><span className="empty-ico" /><b className="t-title">{tx("Здесь будут задачи на потом")}</b><span className="t-body c-secondary">{tx("Записывайте всё, что нужно сделать потом: только название и Enter. Отсюда задачи уходят")} {sprints ? tx("в спринт") : tx("на доску")}.</span></div> :
             <div className="rows" onDragOver={overList('backlog')} onDrop={() => drop('backlog')}>
               {list.map((t, i) => <React.Fragment key={t.id}>{over?.zone === 'backlog' && over.index === i && drag && slot}<TaskRow b={b} t={t} handle={f.order === 'manual'} onOpen={() => setPanelTask(t.id)} showDue={!!t.due} actions={rowActions(t)} hoverActions dragging={drag === t.id} onDragStart={f.order === 'manual' ? () => setDrag(t.id) : undefined} onDragEnd={() => { setDrag(null); setOver(null) }} /></React.Fragment>)}
               {over?.zone === 'backlog' && over.index >= list.length && drag && slot}
@@ -169,7 +169,8 @@ function Load({ sum, add, velocity, unit, byPerson, b }: { sum: number; add: num
   const over = sum + add - v
   return <div className="load">
     <b className="t-task">{add ? `${sum} → ${Math.round((sum + add) * 10) / 10}` : sum}{velocity ? tx(" из {0}", velocity) : ''} {unit}</b>
-    <div className="load-bar"><i className="norm" style={{ width: pct(Math.min(sum, v)) }} />{sum > v && <i className="over" style={{ left: pct(v), width: pct(sum - v) }} />}{add > 0 && <i className="add" style={{ left: pct(sum), width: pct(add) }} />}{velocity && <i className="mark" style={{ left: pct(v) }} />}</div>
+    {/* без скорости не с чем сравнивать: полоса всегда была бы почти полной (BUG-M5) — показываем только сумму */}
+    {velocity ? <div className="load-bar"><i className="norm" style={{ width: pct(Math.min(sum, v)) }} />{sum > v && <i className="over" style={{ left: pct(v), width: pct(sum - v) }} />}{add > 0 && <i className="add" style={{ left: pct(sum), width: pct(add) }} />}<i className="mark" style={{ left: pct(v) }} /></div> : null}
     <span className="t-body-s c-secondary">{velocity ? (over > 0 ? tx("+{0} {1} сверх обычного", Math.round(over * 10) / 10, unit) : tx("ещё {0} {1} до обычной скорости", Math.round(-over * 10) / 10, unit)) : tx("скорость появится после первого спринта")}{Object.entries(byPerson).map(([p, x]) => `  ·  ${p ? member(b, p)?.name : tx("без исп.")} ${Math.round(x * 10) / 10}`).join('')}</span>
   </div>
 }
@@ -203,7 +204,7 @@ function FinishSprint({ b, onClose }: { b: Board; onClose: () => void }) {
   const draftN = ds ? b.tasks.filter((t) => t.sprint === ds.id && t.where === 'backlog').length : 0
   const go2 = async () => {
     await act('sprint.finish', { id: as.id, next: ds?.id, carry }, null)
-    if (ds && startNext) { await act('sprint.start', { id: ds.id }, null); await act('sprint.create', { num: ds.num + 1, start: addDays(ds.end, 1), end: addDays(ds.end, b.params.sprintDays) }, null); say(tx("Спринт {0} начат · коллеги получат, когда будут в сети", ds.num)); go('board') }
+    if (ds && startNext) { const sd = startDates(ds); await act('sprint.start', { id: ds.id, ...sd }, null); await act('sprint.create', { num: ds.num + 1, start: addDays(sd.end, 1), end: addDays(sd.end, b.params.sprintDays) }, null); say(tx("Спринт {0} начат · коллеги получат, когда будут в сети", ds.num)); go('board') }
     else { if (!ds) await act('sprint.create', { num: as.num + 1, start: addDays(today(), 0), end: addDays(today(), b.params.sprintDays - 1) }, null); say(tx("Спринт {0} завершён", as.num)) }
     onClose()
   }

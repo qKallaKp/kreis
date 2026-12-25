@@ -4,7 +4,7 @@ import { UpdateSettings } from './Update'
 import React, { useState } from 'react'
 import { Button, Input, ChoiceCard, Toggle, Dialog, LabelRow, Popover, Radio, Tag, tagVar, Segment } from '../ds/ds'
 import { useApp } from '../App'
-import { type Board, k, activeMembers, nameOf, estVal, plural, tasksWord, addDays, today, activeSprint, draftSprint } from '../lib'
+import { type Board, k, activeMembers, nameOf, estVal, plural, tasksWord, addDays, today, activeSprint, draftSprint , isMac } from '../lib'
 
 const COLOR_RU: Record<string, string> = { Blue: tx("синяя"), Amber: tx("янтарная"), Violet: tx("фиолетовая"), Green: tx("зелёная"), Teal: tx("бирюзовая"), Pink: tx("розовая"), Orange: tx("оранжевая"), Brown: tx("коричневая") }
 
@@ -79,7 +79,7 @@ export function ParamsView() {
     </div></div>
     {pop?.k === 'len' && <Popover anchor={pop.rect} onClose={() => setPop(null)} width={440} pad>
       <div className="pop-foot" style={{ padding: '6px 10px' }}>{tx("Длина по умолчанию для новых спринтов. Даты конкретного спринта можно поменять в бэклоге.")}</div>
-      {[7, 14, 21, 28].map((d) => <button key={d} className={`mi ${d === p.sprintDays ? 'on' : ''}`} onClick={() => { set('sprintDays', d); setPop(null) }}><span className="lbl">{d / 7} {plural(d / 7, tx("неделя"), tx("недели"), tx("недель"))}</span>{d === p.sprintDays && <span className="right">✓</span>}</button>)}
+      {[7, 14, 21, 28].map((d) => <button key={d} className={`mi ${d === p.sprintDays ? 'on' : ''}`} onClick={() => { set('sprintDays', d); const ds = draftSprint(b); if (ds) act('sprint.set', { id: ds.id, end: addDays(ds.start, d - 1) }, null); setPop(null) }}><span className="lbl">{d / 7} {plural(d / 7, tx("неделя"), tx("недели"), tx("недель"))}</span>{d === p.sprintDays && <span className="right">✓</span>}</button>)}
     </Popover>}
     {pop?.k === 'pct' && <Popover anchor={pop.rect} onClose={() => setPop(null)} width={440} pad>
       <div className="pop-foot" style={{ padding: '6px 10px' }}>{tx("С какого выполнения спринт считается успешным в итогах и статистике.")}</div>
@@ -87,7 +87,7 @@ export function ParamsView() {
     </Popover>}
     {unitAsk && <UnitDialog b={b} onClose={() => setUnitAsk(false)} />}
     {delCol && (() => { const c = b.columns.find((x) => x.id === delCol)!; return <DeleteColumn b={b} id={delCol} onClose={() => setDelCol(null)} /> })()}
-    {delLabel && (() => { const l = b.labels.find((x) => x.id === delLabel)!; const n = lcount(l.id); return <Dialog title={tx("Удалить метку «{0}»?", l.name)} onClose={() => setDelLabel(null)} text={tx("Метка снимется с {0}{1}. Сами задачи и история останутся.", tasksWord(n), n ? tx(", у них пропадёт {0} полоса", COLOR_RU[l.color] || '') : '')} actions={<><Button type="Secondary" onClick={() => setDelLabel(null)}>{tx("Отмена")}</Button><Button type="Danger" onClick={() => { act('label.delete', { id: l.id }, null, tx("Метка «{0}» удалена", l.name)); setDelLabel(null) }}>{tx("Удалить")}</Button></>} /> })()}
+    {delLabel && (() => { const l = b.labels.find((x) => x.id === delLabel)!; const n = lcount(l.id); return <Dialog title={tx("Удалить метку «{0}»?", l.name)} onClose={() => setDelLabel(null)} text={tx("Метка снимется с {0}{1}. Сами задачи и история останутся.", getLang() === 'en' ? tasksWord(n) : `${n} ${plural(n, 'задачи', 'задач', 'задач')}`, n ? tx(", у них пропадёт {0} полоса", COLOR_RU[l.color] || '') : '')} actions={<><Button type="Secondary" onClick={() => setDelLabel(null)}>{tx("Отмена")}</Button><Button type="Danger" onClick={() => { act('label.delete', { id: l.id }, null, tx("Метка «{0}» удалена", l.name)); setDelLabel(null) }}>{tx("Удалить")}</Button></>} /> })()}
   </div>
 }
 
@@ -184,7 +184,7 @@ function LocalSettings() {
   return <div className="box local-set">
     <div className="onb-col" style={{ gap: 2 }}><b className="t-task">{tx("Этот компьютер")}</b><span className="t-body-s c-secondary">{tx("Тема, язык и обновления — только для вас, коллегам не уходят.")}</span></div>
     <div className="fgroup"><span className="t-body-s c-secondary">{tx("Тема")}</span>
-      <Segment tall value={st.theme} onChange={setTheme} items={[{ v: 'system', label: tx("Как в Windows") }, { v: 'light', label: tx("Светлая") }, { v: 'dark', label: tx("Тёмная") }]} /></div>
+      <Segment tall value={st.theme} onChange={setTheme} items={[{ v: 'system', label: isMac() ? tx("Как в macOS") : tx("Как в Windows") }, { v: 'light', label: tx("Светлая") }, { v: 'dark', label: tx("Тёмная") }]} /></div>
     <div className="fgroup"><span className="t-body-s c-secondary">{tx("Язык интерфейса")}</span>
       <Segment tall value={getLang()} onChange={setLanguage} items={[{ v: 'ru', label: 'Русский' }, { v: 'en', label: 'English' }]} /></div>
     <UpdateSettings autoCheck={st.autoCheck !== false} onAutoCheck={async (v) => setSt(await k.setSetting('autoCheck', v))} onOpen={() => dispatchEvent(new Event('kreis:openUpdate'))} />

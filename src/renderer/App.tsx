@@ -3,7 +3,7 @@ import { tx } from './i18n'
 import { useUpdate, UpdateChip, UpdateOffer, UpdateDialog } from './screens/Update'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { SyncStatus, NavItem, Toast, Dialog, Button, Avatar, Delivery, Popover, IconButton } from './ds/ds'
-import { k, type Snap, type Board, type JOp, ago, instr, gen, nameOf, summaryText, activeMembers, member, plural } from './lib'
+import { k, type Snap, type Board, type JOp, ago, instr, gen, nameOf, summaryText, activeMembers, member, plural , undoKey } from './lib'
 import { Onboarding } from './screens/Onboarding'
 import { BoardView } from './screens/Board'
 import { TaskTab } from './screens/TaskView'
@@ -107,15 +107,24 @@ export function App() {
     clearTimeout(toastTimer.current); setToast({ text, undo }); if (undo) undoStack.current.push(undo)
     toastTimer.current = setTimeout(() => setToast(null), 8000)
   }, [])
-  // единственная горячая клавиша — Ctrl+Z
+  // единственная горячая клавиша — Ctrl+Z (на Mac ⌘Z через меню)
   useEffect(() => {
+    let lastUndo = 0 // если и окно, и меню поймали одно нажатие — отменяем один раз
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' || (e.ctrlKey && e.code === 'KeyZ')) {
         const el = document.activeElement as HTMLElement; if (el && /INPUT|TEXTAREA/.test(el.tagName)) return
-        const u = undoStack.current.pop(); if (u) { e.preventDefault(); u(); setToast({ text: tx("Отменено") }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }
+        const u = undoStack.current.pop(); if (u) { e.preventDefault(); lastUndo = Date.now(); u(); setToast({ text: tx("Отменено") }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }
       }
     }
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key)
+    window.addEventListener('keydown', key)
+    // Mac: ⌘Z ловит меню «Правка → Отменить» и присылает сюда
+    const off = k.onUndo?.(() => {
+      if (Date.now() - lastUndo < 400) return
+      const el = document.activeElement as HTMLElement
+      if (el && /INPUT|TEXTAREA/.test(el.tagName)) { document.execCommand('undo'); return }
+      const u = undoStack.current.pop(); if (u) { u(); setToast({ text: tx("Отменено") }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }
+    })
+    return () => { window.removeEventListener('keydown', key); off?.() }
   }, [])
 
   // закрытие окна: если правки не ушли — спросить (C5)
@@ -210,7 +219,7 @@ export function App() {
       {dialog === 'newBoard' && <NewBoardDialog onClose={() => setDialog(null)} onDone={(id) => { setDialog(null); setBoardId(id); setView('board') }} />}
       {dialog === 'close' && <CloseDialog onClose={() => setDialog(null)} />}
       {dialog === 'away' && away && <AwayDialog ops={away.ops} onClose={() => setDialog(null)} />}
-      {toast && <Toast text={toast.text} action={toast.undo ? tx("Отменить · Ctrl+Z") : undefined} onAction={() => { const u = undoStack.current.pop(); u?.(); setToast({ text: tx("Отменено") }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }} />}
+      {toast && <Toast text={toast.text} action={toast.undo ? tx("Отменить · {0}", undoKey()) : undefined} onAction={() => { const u = undoStack.current.pop(); u?.(); setToast({ text: tx("Отменено") }); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 3000) }} />}
     </div>
   </AppCtx.Provider>
 }
